@@ -1,0 +1,6 @@
+{
+  "name": "Cantim Savassi — Cardápio Digital & Checkout InfinitePay",
+  "description": "Cardápio digital editorial com pedidos online, checkout integrado InfinitePay e painel administrativo white-label para restaurantes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

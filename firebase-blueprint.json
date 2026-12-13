@@ -1,0 +1,215 @@
+{
+  "entities": {
+    "RestaurantSettings": {
+      "title": "RestaurantSettings",
+      "description": "White-label restaurant branding, hours, optional features, and InfinitePay configuration.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 80 },
+        "tagline": { "type": "string", "maxLength": 160 },
+        "neighborhood": { "type": "string", "maxLength": 80 },
+        "address": { "type": "string", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "instagram": { "type": "string", "maxLength": 60 },
+        "heroImageUrl": { "type": "string", "maxLength": 600 },
+        "primaryColor": { "type": "string", "maxLength": 7, "pattern": "^#[0-9a-fA-F]{6}$" },
+        "accentColor": { "type": "string", "maxLength": 7, "pattern": "^#[0-9a-fA-F]{6}$" },
+        "bgColor": { "type": "string", "maxLength": 7, "pattern": "^#[0-9a-fA-F]{6}$" },
+        "infinitePayHandle": { "type": "string", "maxLength": 80 },
+        "deliveryFeeCents": { "type": "number" },
+        "enableTableService": { "type": "boolean" },
+        "enableDelivery": { "type": "boolean" },
+        "showHours": { "type": "boolean" },
+        "hoursSummary": { "type": "string", "maxLength": 160 },
+        "hoursLunchNote": { "type": "string", "maxLength": 160 },
+        "hoursSchedule": { "type": "object" },
+        "showKidsSpace": { "type": "boolean" },
+        "kidsSpaceTitle": { "type": "string", "maxLength": 80 },
+        "kidsSpaceDescription": { "type": "string", "maxLength": 300 },
+        "kidsSpaceHours": { "type": "string", "maxLength": 100 },
+        "kidsSpaceFee": { "type": "string", "maxLength": 80 },
+        "showLiveMusic": { "type": "boolean" },
+        "liveMusicTitle": { "type": "string", "maxLength": 80 },
+        "liveMusicArtist": { "type": "string", "maxLength": 120 },
+        "liveMusicSchedule": { "type": "string", "maxLength": 120 },
+        "liveMusicCover": { "type": "string", "maxLength": 80 },
+        "showAmenities": { "type": "boolean" },
+        "amenities": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "name",
+        "tagline",
+        "neighborhood",
+        "address",
+        "primaryColor",
+        "accentColor",
+        "bgColor",
+        "showHours",
+        "showKidsSpace",
+        "showLiveMusic",
+        "showAmenities",
+        "updatedAt"
+      ]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Menu category grouping food or beverage items.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 60 },
+        "kind": { "type": "string", "enum": ["food", "drink"] },
+        "order": { "type": "number" },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "kind", "order", "active", "updatedAt"]
+    },
+    "MenuItem": {
+      "title": "MenuItem",
+      "description": "Individual dish or beverage item available on the restaurant menu.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 400 },
+        "priceCents": { "type": "number" },
+        "categoryId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kind": { "type": "string", "enum": ["food", "drink"] },
+        "imageUrl": { "type": "string", "maxLength": 600 },
+        "portionInfo": { "type": "string", "maxLength": 60 },
+        "featured": { "type": "boolean" },
+        "available": { "type": "boolean" },
+        "order": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "name",
+        "description",
+        "priceCents",
+        "categoryId",
+        "kind",
+        "featured",
+        "available",
+        "order",
+        "updatedAt"
+      ]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Private customer order record with PII and payment details.",
+      "type": "object",
+      "properties": {
+        "orderNsu": { "type": "string", "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderNumber": { "type": "string", "maxLength": 20 },
+        "customerName": { "type": "string", "maxLength": 100 },
+        "customerPhone": { "type": "string", "maxLength": 30 },
+        "serviceType": { "type": "string", "enum": ["table", "pickup", "delivery"] },
+        "tableNumber": { "type": "string", "maxLength": 20 },
+        "deliveryAddress": { "type": "string", "maxLength": 240 },
+        "notes": { "type": "string", "maxLength": 300 },
+        "items": { "type": "array" },
+        "subtotalCents": { "type": "number" },
+        "deliveryFeeCents": { "type": "number" },
+        "totalCents": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "paid", "preparing", "ready", "completed", "cancelled"] },
+        "kitchenStatus": { "type": "string", "enum": ["pending", "preparing", "ready", "not_applicable"] },
+        "barStatus": { "type": "string", "enum": ["pending", "preparing", "ready", "not_applicable"] },
+        "customerMessage": { "type": "string", "maxLength": 240 },
+        "paymentProvider": { "type": "string", "enum": ["infinitepay", "infinitepay_demo"] },
+        "checkoutUrl": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "orderNsu",
+        "orderNumber",
+        "customerName",
+        "customerPhone",
+        "serviceType",
+        "items",
+        "subtotalCents",
+        "deliveryFeeCents",
+        "totalCents",
+        "status",
+        "kitchenStatus",
+        "barStatus",
+        "paymentProvider",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OrderBoardEntry": {
+      "title": "OrderBoardEntry",
+      "description": "Public non-PII display record for Kitchen, Bar, TV ready screen, and customer status tracking.",
+      "type": "object",
+      "properties": {
+        "orderNsu": { "type": "string", "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderNumber": { "type": "string", "maxLength": 20 },
+        "displayLabel": { "type": "string", "maxLength": 60 },
+        "serviceType": { "type": "string", "enum": ["table", "pickup", "delivery"] },
+        "tableNumber": { "type": "string", "maxLength": 20 },
+        "hasFood": { "type": "boolean" },
+        "hasDrink": { "type": "boolean" },
+        "kitchenStatus": { "type": "string", "enum": ["pending", "preparing", "ready", "not_applicable"] },
+        "barStatus": { "type": "string", "enum": ["pending", "preparing", "ready", "not_applicable"] },
+        "overallStatus": { "type": "string", "enum": ["pending", "paid", "preparing", "ready", "completed", "cancelled"] },
+        "customerMessage": { "type": "string", "maxLength": 240 },
+        "notes": { "type": "string", "maxLength": 300 },
+        "items": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "orderNsu",
+        "orderNumber",
+        "displayLabel",
+        "serviceType",
+        "hasFood",
+        "hasDrink",
+        "kitchenStatus",
+        "barStatus",
+        "overallStatus",
+        "items",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized restaurant administrator account.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 120 },
+        "name": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/restaurantSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/RestaurantSettings" },
+      "description": "Publicly readable restaurant theme, hours, and optional module settings; admin writable."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Publicly readable menu categories; admin writable."
+    },
+    "/menuItems/{itemId}": {
+      "schema": { "$ref": "#/entities/MenuItem" },
+      "description": "Publicly readable dishes and beverages; admin writable."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer orders with PII; guest-creatable in pending state with strict validation, readable and updatable only by admins."
+    },
+    "/orderBoard/{orderId}": {
+      "schema": { "$ref": "#/entities/OrderBoardEntry" },
+      "description": "Public non-PII order status board for TV ready screen and customer tracker; admin updatable by kitchen/bar."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin directory readable/writable only by verified admins."
+    }
+  }
+}

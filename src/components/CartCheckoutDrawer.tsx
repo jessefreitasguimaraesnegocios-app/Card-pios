@@ -1,23 +1,14 @@
 import { useState } from 'react';
-import {
-  CheckCircle2,
-  CreditCard,
-  ExternalLink,
-  Minus,
-  Plus,
-  ShoppingBag,
-  Trash2,
-  X,
-} from 'lucide-react';
-import {
-  CartItem,
-  RestaurantSettings,
-  ServiceType,
-} from '../types/restaurant';
-import { formatBRL, generateOrderCode } from '../utils/format';
-import { createCustomerOrder } from '../lib/firebase';
+import { CheckCircle2, CreditCard, ExternalLink, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
+import { CartItem, RestaurantSettings, ServiceType } from '../types/restaurant';
+import { formatBRL } from '../utils/format';
+import { api, table, benefits, shop, uuid } from '../lib/store';
+import { quote } from '../pricing';
+import { MenuItem } from '../types/restaurant';
 
 interface CartCheckoutDrawerProps {
+  items: MenuItem[];
+  add: (item: MenuItem) => void;
   isOpen: boolean;
   onClose: () => void;
   settings: RestaurantSettings;
@@ -30,13 +21,15 @@ interface CartCheckoutDrawerProps {
 interface CheckoutResult {
   orderNsu: string;
   orderNumber: string;
-  mode: 'live' | 'demo';
+  mode: 'live' | 'counter';
   checkoutUrl: string | null;
   totalCents: number;
   message?: string;
 }
 
 export function CartCheckoutDrawer({
+  items,
+  add,
   isOpen,
   onClose,
   settings,
@@ -47,14 +40,19 @@ export function CartCheckoutDrawer({
 }: CartCheckoutDrawerProps) {
   const defaultService: ServiceType = settings.enableTableService
     ? 'table'
-    : settings.enableDelivery
+    : settings.enableDelivery && (settings.online || settings.payOnDelivery)
       ? 'delivery'
       : 'pickup';
 
   const [serviceType, setServiceType] = useState<ServiceType>(defaultService);
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
-  const [tableNumber, setTableNumber] = useState('');
+  const [tableNumber, setTableNumber] = useState(table);
+  const [verified, applyCode] = useState('');
+  const [code, coupon] = useState('');
+  const [split, divide] = useState(1);
+  const [payAtVenue, payHere] = useState(false);
+  const counter = payAtVenue || !settings.online;
   const [deliveryAddress, setDeliveryAddress] = useState('');
   const [orderNotes, setOrderNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -63,18 +61,31 @@ export function CartCheckoutDrawer({
 
   if (!isOpen) return null;
 
-  const subtotalCents = cart.reduce(
-    (sum, entry) => sum + entry.item.priceCents * entry.quantity,
-    0
+  const subtotalCents = cart.reduce((sum, entry) => sum + entry.item.priceCents * entry.quantity, 0);
+  const deliveryFeeCents = serviceType === 'delivery' ? settings.deliveryFeeCents || 0 : 0;
+  const deal = quote(
+    cart.map((c) => ({ ...c.item, quantity: c.quantity })),
+    { ...benefits.offers, coupon: verified },
+    code,
+    benefits.visits,
   );
-  const deliveryFeeCents =
-    serviceType === 'delivery' ? settings.deliveryFeeCents || 0 : 0;
-  const totalCents = subtotalCents + deliveryFeeCents;
+  const totalCents = deal.total + deliveryFeeCents;
+  const suggestions = items
+    .filter((i) => i.available && !cart.some((c) => c.item.id === i.id))
+    .sort(
+      (a, b) =>
+        Number(b.kind === 'drink') - Number(a.kind === 'drink') || Number(b.featured) - Number(a.featured),
+    )
+    .slice(0, 3);
 
   const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
 
+    if (code.trim() && verified !== code.trim().toUpperCase()) {
+      setErrorMsg('Aplique ou retire o cupom.');
+      return;
+    }
     if (cart.length === 0) {
       setErrorMsg('Adicione pelo menos um item antes de finalizar.');
       return;
@@ -83,8 +94,8 @@ export function CartCheckoutDrawer({
       setErrorMsg('Informe seu nome para identificar o pedido.');
       return;
     }
-    if (customerPhone.replace(/\D/g, '').length < 8) {
-      setErrorMsg('Informe um WhatsApp ou telefone válido.');
+    if (customerPhone.replace(/\D/g, '').length < 10) {
+      setErrorMsg('Informe um telefone com DDD.');
       return;
     }
     if (serviceType === 'table' && !tableNumber.trim()) {
@@ -98,70 +109,35 @@ export function CartCheckoutDrawer({
 
     setIsSubmitting(true);
     try {
-      const { orderNsu, orderNumber } = generateOrderCode();
-
-      const checkoutItems = cart.map((c) => ({
-        description: c.item.name,
-        price: c.item.priceCents,
-        quantity: c.quantity,
-      }));
-      if (deliveryFeeCents > 0) {
-        checkoutItems.push({
-          description: 'Taxa de entrega',
-          price: deliveryFeeCents,
-          quantity: 1,
-        });
-      }
-
-      const apiRes = await fetch('/api/checkout/infinitepay', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          handle: settings.infinitePayHandle,
-          orderNsu,
-          items: checkoutItems,
-          customerName: customerName.trim(),
-          customerPhone: customerPhone.trim(),
-          redirectUrl: `${window.location.origin}/?checkout=return&order=${orderNsu}`,
-        }),
-      });
-
-      const apiData = await apiRes.json();
-      if (!apiRes.ok) {
-        throw new Error(apiData.error || 'Falha ao iniciar checkout InfinitePay.');
-      }
-
-      const mode: 'live' | 'demo' = apiData.mode === 'live' ? 'live' : 'demo';
-      const checkoutUrl: string | null = apiData.checkoutUrl || null;
-
-      await createCustomerOrder({
-        orderNsu,
-        orderNumber,
-        customerName: customerName.trim(),
-        customerPhone: customerPhone.trim(),
+      const payload = {
+        customerName,
+        customerPhone,
+        tableNumber,
         serviceType,
-        tableNumber: serviceType === 'table' ? tableNumber.trim() : '',
-        deliveryAddress: serviceType === 'delivery' ? deliveryAddress.trim() : '',
-        notes: orderNotes.trim(),
-        items: cart.map((c) => ({
-          itemId: c.item.id,
-          name: c.item.name,
-          priceCents: c.item.priceCents,
-          quantity: c.quantity,
-          kind: c.item.kind,
-          notes: c.notes || '',
-        })),
-        subtotalCents,
-        deliveryFeeCents,
+        deliveryAddress,
+        notes: orderNotes,
+        code,
         totalCents,
-        status: 'pending',
-        kitchenStatus: cart.some((c) => c.item.kind === 'food') ? 'pending' : 'not_applicable',
-        barStatus: cart.some((c) => c.item.kind === 'drink') ? 'pending' : 'not_applicable',
-        customerMessage: 'Pedido recebido! Enviado para Cozinha & Bar.',
-        paymentProvider: mode === 'live' ? 'infinitepay' : 'infinitepay_demo',
-        checkoutUrl: checkoutUrl || '',
-      });
-
+        counter: counter && (serviceType !== 'delivery' || !!settings.payOnDelivery),
+        lines: cart.map((c) => ({ itemId: c.item.id, quantity: c.quantity, notes: c.notes })),
+      };
+      const key = shop + '-attempt';
+      const digest = crypto.subtle
+        ? Array.from(
+            new Uint8Array(
+              await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(payload))),
+            ),
+          ).join('-')
+        : JSON.stringify([payload.lines, serviceType, tableNumber, totalCents, counter]);
+      let attempt = sessionStorage.getItem(key + 'id');
+      if (!attempt || sessionStorage.getItem(key) !== digest) {
+        attempt = uuid();
+        sessionStorage.setItem(key, digest);
+        sessionStorage.setItem(key + 'id', attempt);
+      }
+      const apiData = await api('checkout', { ...payload, attempt });
+      const { orderNsu, orderNumber, checkoutUrl, mode } = apiData;
+      sessionStorage.removeItem(key);
       onOrderCreated(orderNsu, orderNumber);
       onClearCart();
       setCheckoutResult({
@@ -173,6 +149,7 @@ export function CartCheckoutDrawer({
         message: apiData.message,
       });
     } catch (err) {
+      if (String(err).includes('expirado')) sessionStorage.removeItem(shop + '-attempt');
       setErrorMsg(err instanceof Error ? err.message : 'Erro ao processar pedido.');
     } finally {
       setIsSubmitting(false);
@@ -181,6 +158,10 @@ export function CartCheckoutDrawer({
 
   const resetAndClose = () => {
     setCheckoutResult(null);
+    coupon('');
+    applyCode('');
+    divide(1);
+    setOrderNotes('');
     setErrorMsg('');
     onClose();
   };
@@ -219,14 +200,23 @@ export function CartCheckoutDrawer({
                 <div className="flex items-center gap-3 mb-3">
                   <CheckCircle2 className="w-6 h-6 text-[#16382C]" />
                   <div>
-                    <p className="text-xs text-[#5C5E5A]">Pedido enviado para Cozinha & Bar</p>
+                    <p className="text-xs text-[#5C5E5A]">
+                      {checkoutResult.mode === 'live'
+                        ? 'Aguardando pagamento'
+                        : serviceType === 'delivery'
+                          ? 'Pagar na entrega'
+                          : 'Pagar no estabelecimento'}
+                    </p>
                     <h3 className="font-display text-2xl font-semibold text-[#161816]">
                       Senha {checkoutResult.orderNumber}
                     </h3>
                   </div>
                 </div>
                 <p className="text-sm text-[#4B4D49] leading-relaxed">
-                  Seu pedido já entrou na fila de preparo. Você pode acompanhar o status em tempo real no rodapé ou no <strong>Painel TV</strong>.
+                  {checkoutResult.mode === 'live'
+                    ? 'O preparo começa após a confirmação do pagamento.'
+                    : 'Pedido recebido pela equipe.'}{' '}
+                  Você pode acompanhar o status em tempo real no rodapé ou no <strong>Painel TV</strong>.
                 </p>
                 <div className="mt-4 pt-4 border-t border-black/10 flex items-center justify-between text-sm">
                   <span className="text-[#5C5E5A]">Total a pagar</span>
@@ -243,7 +233,8 @@ export function CartCheckoutDrawer({
                     <span>Checkout Oficial InfinitePay</span>
                   </div>
                   <p className="text-sm text-[#5C5E5A]">
-                    Clique abaixo para pagar com Pix instantâneo ou cartão de crédito em até 12x no ambiente seguro da InfinitePay.
+                    Clique abaixo para pagar com Pix instantâneo ou cartão de crédito em até 12x no ambiente
+                    seguro da InfinitePay.
                   </p>
                   <a
                     href={checkoutResult.checkoutUrl}
@@ -260,27 +251,8 @@ export function CartCheckoutDrawer({
                 <div className="border border-black/10 rounded-xl p-6 space-y-4">
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-semibold text-[#161816]">
-                      Pré-visualização InfinitePay (Modo Demonstração)
+                      Pague diretamente à equipe.
                     </span>
-                    <span className="font-mono-num text-xs text-[#5C5E5A]">
-                      {checkoutResult.orderNsu}
-                    </span>
-                  </div>
-                  <p className="text-xs text-[#5C5E5A] leading-relaxed">
-                    {checkoutResult.message ||
-                      'Configure sua InfiniteTag (handle) na aba Admin > InfinitePay para gerar o link real de cobrança Pix/Cartão da InfinitePay.'}
-                  </p>
-                  <div className="p-4 rounded-lg bg-[#F7F6F2] border border-black/10 space-y-2 text-xs text-[#4B4D49]">
-                    <div className="flex justify-between">
-                      <span>Métodos suportados</span>
-                      <span className="font-semibold">Pix (taxa zero) · Cartão até 12x</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>Valor da cobrança</span>
-                      <span className="font-mono-num font-semibold">
-                        {formatBRL(checkoutResult.totalCents)}
-                      </span>
-                    </div>
                   </div>
                 </div>
               )}
@@ -303,22 +275,28 @@ export function CartCheckoutDrawer({
             </div>
           ) : (
             <form id="checkout-form" onSubmit={handleCheckout} className="space-y-6">
-              {/* Itemized List */}
+              <div className="tools suggestions">
+                <strong>Para acompanhar</strong>
+                {suggestions.map((i) => (
+                  <button type="button" key={i.id} onClick={() => add(i)}>
+                    + {i.name} · {formatBRL(i.priceCents)}
+                  </button>
+                ))}
+              </div>
               <div className="divide-y divide-black/[0.07]">
                 {cart.map((entry) => (
-                  <div key={`${entry.item.id}-${entry.notes || ''}`} className="py-4 flex items-start justify-between gap-4">
+                  <div
+                    key={`${entry.item.id}-${entry.notes || ''}`}
+                    className="py-4 flex items-start justify-between gap-4"
+                  >
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold text-[#161816]">
-                        {entry.item.name}
-                      </p>
+                      <p className="text-sm font-semibold text-[#161816]">{entry.item.name}</p>
                       <p className="text-xs text-[#5C5E5A] mt-0.5">
                         {entry.item.kind === 'drink' ? 'Bar' : 'Cozinha'} ·{' '}
                         <span className="font-mono-num">{formatBRL(entry.item.priceCents)}</span>
                       </p>
                       {entry.notes && (
-                        <p className="text-xs text-[#4B4D49] mt-1 italic">
-                          Obs.: {entry.notes}
-                        </p>
+                        <p className="text-xs text-[#4B4D49] mt-1 italic">Obs.: {entry.notes}</p>
                       )}
                     </div>
 
@@ -336,9 +314,7 @@ export function CartCheckoutDrawer({
                             <Minus className="w-3.5 h-3.5" />
                           )}
                         </button>
-                        <span className="font-mono-num text-xs font-semibold px-2">
-                          {entry.quantity}
-                        </span>
+                        <span className="font-mono-num text-xs font-semibold px-2">{entry.quantity}</span>
                         <button
                           type="button"
                           onClick={() => onUpdateQuantity(entry.item.id, 1, entry.notes)}
@@ -369,9 +345,7 @@ export function CartCheckoutDrawer({
                           : 'bg-white text-[#4B4D49] border-black/15'
                       }`}
                       style={
-                        serviceType === 'table'
-                          ? { backgroundColor: settings.primaryColor }
-                          : undefined
+                        serviceType === 'table' ? { backgroundColor: settings.primaryColor } : undefined
                       }
                     >
                       Na Mesa
@@ -386,14 +360,12 @@ export function CartCheckoutDrawer({
                         : 'bg-white text-[#4B4D49] border-black/15'
                     }`}
                     style={
-                      serviceType === 'pickup'
-                        ? { backgroundColor: settings.primaryColor }
-                        : undefined
+                      serviceType === 'pickup' ? { backgroundColor: settings.primaryColor } : undefined
                     }
                   >
                     Retirar Balcão
                   </button>
-                  {settings.enableDelivery && (
+                  {settings.enableDelivery && settings.online && (
                     <button
                       type="button"
                       onClick={() => setServiceType('delivery')}
@@ -403,9 +375,7 @@ export function CartCheckoutDrawer({
                           : 'bg-white text-[#4B4D49] border-black/15'
                       }`}
                       style={
-                        serviceType === 'delivery'
-                          ? { backgroundColor: settings.primaryColor }
-                          : undefined
+                        serviceType === 'delivery' ? { backgroundColor: settings.primaryColor } : undefined
                       }
                     >
                       Delivery
@@ -417,9 +387,7 @@ export function CartCheckoutDrawer({
               {/* Customer Inputs */}
               <div className="space-y-3">
                 <div>
-                  <label className="block text-xs font-semibold text-[#161816] mb-1">
-                    Seu Nome
-                  </label>
+                  <label className="block text-xs font-semibold text-[#161816] mb-1">Seu Nome</label>
                   <input
                     type="text"
                     required
@@ -457,7 +425,7 @@ export function CartCheckoutDrawer({
                       maxLength={20}
                       value={tableNumber}
                       onChange={(e) => setTableNumber(e.target.value)}
-                      placeholder="Ex.: 07 ou Varanda 02"
+                      placeholder="Ex.: 7"
                       className="w-full px-3.5 py-2.5 text-sm border border-black/15 rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
                     />
                   </div>
@@ -500,6 +468,62 @@ export function CartCheckoutDrawer({
                   {errorMsg}
                 </div>
               )}
+              <div className="tools">
+                <label>
+                  Cupom
+                  <input
+                    value={code}
+                    onChange={(e) => {
+                      coupon(e.target.value);
+                      applyCode('');
+                    }}
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const { valid } = await api('coupon', { code });
+                    applyCode(valid ? code.trim().toUpperCase() : '');
+                    setErrorMsg(valid ? '' : 'Cupom inválido');
+                  }}
+                >
+                  Aplicar cupom
+                </button>
+                {(serviceType !== 'delivery' || settings.payOnDelivery) && (
+                  <label>
+                    <input
+                      type="checkbox"
+                      disabled={!settings.online}
+                      checked={counter}
+                      onChange={(e) => payHere(e.target.checked)}
+                    />{' '}
+                    {serviceType === 'delivery' ? 'Pagar na entrega' : 'Pagar no estabelecimento'}
+                  </label>
+                )}
+                <label>
+                  Dividir a conta entre{' '}
+                  <input
+                    type="number"
+                    min="1"
+                    max="50"
+                    value={split}
+                    onChange={(e) => divide(Math.min(50, Math.max(1, Math.floor(+e.target.value))))}
+                  />{' '}
+                  pessoas
+                </label>
+                {split > 1 && (
+                  <p>
+                    {split - (totalCents % split)} × {formatBRL(Math.floor(totalCents / split))}
+                    {totalCents % split > 0 && (
+                      <>
+                        {' '}
+                        + {totalCents % split} × {formatBRL(Math.floor(totalCents / split) + 1)}
+                      </>
+                    )}
+                    . Acerto entre os participantes, cobrança única.
+                  </p>
+                )}
+              </div>
             </form>
           )}
         </div>
@@ -512,6 +536,11 @@ export function CartCheckoutDrawer({
                 <span>Subtotal</span>
                 <span className="font-mono-num">{formatBRL(subtotalCents)}</span>
               </div>
+              {deal.savings > 0 && (
+                <p>
+                  {deal.label} − {formatBRL(deal.savings)}
+                </p>
+              )}
               {deliveryFeeCents > 0 && (
                 <div className="flex justify-between text-[#5C5E5A]">
                   <span>Taxa de entrega</span>
@@ -534,8 +563,10 @@ export function CartCheckoutDrawer({
               <CreditCard className="w-4 h-4" />
               <span>
                 {isSubmitting
-                  ? 'Enviando pedido e gerando InfinitePay...'
-                  : 'Finalizar com InfinitePay'}
+                  ? 'Enviando pedido…'
+                  : counter && (serviceType !== 'delivery' || !!settings.payOnDelivery)
+                    ? 'Enviar pedido'
+                    : 'Finalizar com InfinitePay'}
               </span>
             </button>
           </div>

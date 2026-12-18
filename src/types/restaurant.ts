@@ -2,13 +2,7 @@ export type ItemKind = 'food' | 'drink';
 
 export type ServiceType = 'table' | 'pickup' | 'delivery';
 
-export type OrderStatus =
-  | 'pending'
-  | 'paid'
-  | 'preparing'
-  | 'ready'
-  | 'completed'
-  | 'cancelled';
+export type OrderStatus = 'pending' | 'paid' | 'preparing' | 'ready' | 'completed' | 'cancelled';
 
 export type StationStatus = 'pending' | 'preparing' | 'ready' | 'not_applicable';
 
@@ -23,6 +17,9 @@ export interface HoursSchedule {
 }
 
 export interface RestaurantSettings {
+  logo?: string;
+  online?: boolean;
+  payOnDelivery?: boolean;
   name: string;
   tagline: string;
   neighborhood: string;
@@ -66,6 +63,7 @@ export interface Category {
 }
 
 export interface MenuItem {
+  sold?: number;
   id: string;
   name: string;
   description: string;
@@ -113,7 +111,9 @@ export interface OrderRecord {
   kitchenStatus: StationStatus;
   barStatus: StationStatus;
   customerMessage?: string;
-  paymentProvider: 'infinitepay' | 'infinitepay_demo';
+  paymentProvider: 'infinitepay' | 'infinitepay_demo' | 'counter';
+  paidAt?: number;
+  review?: boolean;
   checkoutUrl?: string;
   createdAt?: unknown;
   updatedAt?: unknown;

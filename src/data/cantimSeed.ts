@@ -1,4 +1,4 @@
-import { Category, MenuItem, RestaurantSettings, ThemePreset } from '../types/restaurant';
+import type { Category, MenuItem, RestaurantSettings, ThemePreset } from '../types/restaurant';
 
 export const STUDIO_IMAGE_GALLERY = [
   {

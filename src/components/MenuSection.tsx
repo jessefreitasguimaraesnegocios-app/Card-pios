@@ -24,6 +24,7 @@ export function MenuSection({
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [detailItem, setDetailItem] = useState<MenuItem | null>(null);
+  const [extras, setExtras] = useState<MenuItem[]>([]);
   const [modalQty, setModalQty] = useState(1);
   const [modalNotes, setModalNotes] = useState('');
 
@@ -32,7 +33,7 @@ export function MenuSection({
       categories
         .filter((c) => c.active && (kindFilter === 'all' || c.kind === kindFilter))
         .sort((a, b) => a.order - b.order),
-    [categories, kindFilter]
+    [categories, kindFilter],
   );
 
   const categoryNameMap = useMemo(() => {
@@ -56,6 +57,7 @@ export function MenuSection({
         return true;
       })
       .sort((a, b) => {
+        if (a.sold || b.sold) return (b.sold || 0) - (a.sold || 0);
         if (a.featured !== b.featured) return a.featured ? -1 : 1;
         return a.order - b.order;
       });
@@ -69,12 +71,14 @@ export function MenuSection({
   const openDetailModal = (item: MenuItem) => {
     setDetailItem(item);
     setModalQty(1);
+    setExtras([]);
     setModalNotes('');
   };
 
   const handleConfirmModal = () => {
     if (!detailItem) return;
     onAddToCart(detailItem, modalQty, modalNotes);
+    for (const extra of extras) onAddToCart(extra, modalQty, 'Adicional de ' + detailItem.name);
     setDetailItem(null);
   };
 
@@ -83,9 +87,7 @@ export function MenuSection({
       {/* Header & Controls */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8">
         <div>
-          <p className="text-xs font-medium text-[#5C5E5A] mb-2">
-            Cardápio Digital · Cozinha & Bar
-          </p>
+          <p className="text-xs font-medium text-[#5C5E5A] mb-2">Cardápio Digital · Cozinha & Bar</p>
           <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#161816] tracking-tight">
             Para compartilhar, almoçar e brindar
           </h2>
@@ -143,7 +145,7 @@ export function MenuSection({
       </div>
 
       {/* Category Filter Strip */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-4 mb-8 border-b border-black/[0.08]">
+      <div className="sticky top-16 z-20 bg-[var(--brand-bg)] py-3 flex items-center gap-2 overflow-x-auto mb-8 border-b border-black/[0.08]">
         <button
           type="button"
           onClick={() => setSelectedCategoryId('all')}
@@ -152,11 +154,7 @@ export function MenuSection({
               ? 'text-white border-transparent'
               : 'bg-white text-[#4B4D49] border-black/10 hover:border-black/25'
           }`}
-          style={
-            selectedCategoryId === 'all'
-              ? { backgroundColor: settings.primaryColor }
-              : undefined
-          }
+          style={selectedCategoryId === 'all' ? { backgroundColor: settings.primaryColor } : undefined}
         >
           Todas as categorias
         </button>
@@ -184,9 +182,7 @@ export function MenuSection({
       {/* Menu Grid */}
       {filteredItems.length === 0 ? (
         <div className="bg-white border border-black/10 rounded-xl p-12 text-center">
-          <p className="font-display text-xl text-[#161816] mb-2">
-            Nenhum item encontrado
-          </p>
+          <p className="font-display text-xl text-[#161816] mb-2">Nenhum item encontrado</p>
           <p className="text-sm text-[#5C5E5A]">
             Limpe o filtro ou selecione outra categoria para ver o cardápio completo.
           </p>
@@ -195,7 +191,8 @@ export function MenuSection({
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8">
           {filteredItems.map((item) => {
             const qtyInCart = cartQuantities[item.id] || 0;
-            const categoryLabel = categoryNameMap[item.categoryId] || (item.kind === 'food' ? 'Cozinha' : 'Bar');
+            const categoryLabel =
+              categoryNameMap[item.categoryId] || (item.kind === 'food' ? 'Cozinha' : 'Bar');
             const IconFallback = item.kind === 'drink' ? Wine : Utensils;
 
             return (
@@ -213,6 +210,7 @@ export function MenuSection({
                 >
                   {item.imageUrl ? (
                     <img
+                      loading="lazy"
                       src={item.imageUrl}
                       alt={item.name}
                       referrerPolicy="no-referrer"
@@ -259,7 +257,7 @@ export function MenuSection({
                 <div className="p-5 flex-1 flex flex-col justify-between">
                   <div>
                     <div className="flex items-center gap-2 text-xs text-[#5C5E5A] mb-2">
-                      <span>{categoryLabel}</span>
+                      <span>{item.sold ? 'Mais vendido · ' + item.sold + ' vendidos' : categoryLabel}</span>
                       {item.portionInfo && (
                         <>
                           <span aria-hidden="true">·</span>
@@ -276,11 +274,7 @@ export function MenuSection({
                       )}
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => openDetailModal(item)}
-                      className="text-left group"
-                    >
+                    <button type="button" onClick={() => openDetailModal(item)} className="text-left group">
                       <h3 className="text-lg font-semibold text-[#161816] group-hover:underline decoration-black/30 underline-offset-4">
                         {item.name}
                       </h3>
@@ -347,7 +341,7 @@ export function MenuSection({
           aria-modal="true"
           aria-label={detailItem.name}
         >
-          <div className="bg-white rounded-xl max-w-lg w-full overflow-hidden border border-black/10 shadow-2xl">
+          <div className="bg-white rounded-xl max-w-lg w-full max-h-[92dvh] overflow-y-auto border border-black/10 shadow-2xl">
             <div className="relative aspect-[16/10] bg-[#ECEAE2]">
               {detailItem.imageUrl ? (
                 <img
@@ -391,22 +385,24 @@ export function MenuSection({
                 )}
               </div>
 
-              <h3 className="font-display text-2xl font-semibold text-[#161816]">
-                {detailItem.name}
-              </h3>
-              <p className="text-sm text-[#4B4D49] leading-relaxed mt-2">
-                {detailItem.description}
-              </p>
+              <h3 className="font-display text-2xl font-semibold text-[#161816]">{detailItem.name}</h3>
+              <p className="text-sm text-[#4B4D49] leading-relaxed mt-2">{detailItem.description}</p>
 
               <div className="mt-5">
                 <label className="block text-xs font-semibold text-[#161816] mb-1.5">
-                  Observação para {detailItem.kind === 'drink' ? 'o Bar' : 'a Cozinha'} (opcional)
+                  <datalist id="preferences">
+                    {['Sem cebola', 'Sem gelo', 'Molho à parte', 'Sem açúcar', 'Sem sal'].map((v) => (
+                      <option key={v} value={v} />
+                    ))}
+                  </datalist>
+                  Personalização para {detailItem.kind === 'drink' ? 'o Bar' : 'a Cozinha'} (opcional)
                 </label>
                 <input
                   type="text"
                   maxLength={180}
                   value={modalNotes}
                   onChange={(e) => setModalNotes(e.target.value)}
+                  list="preferences"
                   placeholder={
                     detailItem.kind === 'drink'
                       ? 'Ex.: Pouco gelo, sem açúcar, limão espremido...'
@@ -416,6 +412,23 @@ export function MenuSection({
                 />
               </div>
 
+              <details className="mt-4 text-sm">
+                <summary className="cursor-pointer">Adicionar acompanhamentos e bebidas</summary>
+                {items
+                  .filter((i) => i.available && i.id !== detailItem.id)
+                  .map((i) => (
+                    <label key={i.id} className="block py-2">
+                      <input
+                        type="checkbox"
+                        checked={extras.some((x) => x.id === i.id)}
+                        onChange={(e) =>
+                          setExtras(e.target.checked ? [...extras, i] : extras.filter((x) => x.id !== i.id))
+                        }
+                      />{' '}
+                      {i.name} + {formatBRL(i.priceCents)}
+                    </label>
+                  ))}
+              </details>
               <div className="mt-6 pt-5 border-t border-black/10 flex items-center justify-between gap-4">
                 <div className="inline-flex items-center border border-black/15 rounded-lg">
                   <button
@@ -445,7 +458,7 @@ export function MenuSection({
                   style={{ backgroundColor: settings.primaryColor }}
                 >
                   {detailItem.available
-                    ? `Adicionar · ${formatBRL(detailItem.priceCents * modalQty)}`
+                    ? `Adicionar · ${formatBRL((detailItem.priceCents + extras.reduce((n, i) => n + i.priceCents, 0)) * modalQty)}`
                     : 'Indisponível no momento'}
                 </button>
               </div>

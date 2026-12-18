@@ -50,7 +50,7 @@ export function HeroSection({ settings, onExploreMenu, onOpenBoard }: HeroSectio
 
   return (
     <section className="border-b border-black/[0.08]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-10 lg:pt-12 lg:pb-14">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-4 lg:pt-12 lg:pb-14">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
           {/* Editorial Copy Column */}
           <div className="lg:col-span-6 flex flex-col justify-between py-2">
@@ -99,10 +99,10 @@ export function HeroSection({ settings, onExploreMenu, onOpenBoard }: HeroSectio
               </div>
             </div>
 
-            <div className="mt-10 pt-6 border-t border-black/[0.08] flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-[#5C5E5A]">
+            <div className="mt-10 pt-6 border-t border-black/[0.08] hidden sm:flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-[#5C5E5A]">
               <span>Pedido direto para Cozinha & Bar</span>
               <span aria-hidden="true">·</span>
-              <span>Pagamento rápido via InfinitePay (Pix e Cartão)</span>
+              <span>{settings.online?'Pagamento via InfinitePay (Pix e cartão)':'Pagamento no estabelecimento'}</span>
               {settings.enableTableService && (
                 <>
                   <span aria-hidden="true">·</span>
@@ -113,8 +113,8 @@ export function HeroSection({ settings, onExploreMenu, onOpenBoard }: HeroSectio
           </div>
 
           {/* Editorial Photography Column */}
-          <div className="lg:col-span-6">
-            <div className="relative h-72 sm:h-96 lg:h-full min-h-[340px] rounded-xl overflow-hidden bg-[#1D221F] border border-black/10">
+          <div className="lg:col-span-6 -order-1 lg:order-none">
+            <div className="relative h-48 sm:h-96 lg:h-full lg:min-h-[340px] rounded-xl overflow-hidden bg-[#1D221F] border border-black/10">
               {settings.heroImageUrl ? (
                 <img
                   src={settings.heroImageUrl}
@@ -139,7 +139,7 @@ export function HeroSection({ settings, onExploreMenu, onOpenBoard }: HeroSectio
                     {openStatus.isOpen ? 'Salão em funcionamento' : openStatus.label}
                   </p>
                   <p className="font-display text-lg sm:text-xl font-medium leading-snug">
-                    Cozinha mineira, chopp gelado e drinks da casa
+                    {settings.name}
                   </p>
                 </div>
                 {settings.showHours && (
@@ -153,7 +153,7 @@ export function HeroSection({ settings, onExploreMenu, onOpenBoard }: HeroSectio
         </div>
 
         {/* Full-Width 4-Column Operational Strip */}
-        <div className="mt-8 pt-8 border-t border-black/[0.08] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="mt-8 pt-8 border-t border-black/[0.08] hidden sm:grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           {infoCards.map((card) => {
             const Icon = card.icon;
             return (

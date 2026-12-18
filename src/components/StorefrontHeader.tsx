@@ -39,9 +39,9 @@ export function StorefrontHeader({
         <button
           type="button"
           onClick={() => onChangeView('menu')}
-          className="font-display text-xl sm:text-2xl font-semibold tracking-tight text-[#161816] whitespace-nowrap shrink-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] rounded"
+          className="font-display text-xl sm:text-2xl font-semibold tracking-tight text-[#161816] min-w-0 truncate text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] rounded"
         >
-          {settings.name}
+          {settings.logo && <img src={settings.logo} alt="" className="inline-block size-8 object-contain mr-2"/>}{settings.name}
         </button>
 
         {/* Zone 2: 4 Single-line Navigation Links */}
@@ -98,7 +98,7 @@ export function StorefrontHeader({
             aria-label="Abrir sacola de pedidos"
           >
             <ShoppingBag className="w-4 h-4 shrink-0" />
-            <span>Sacola</span>
+            <span className="hidden sm:inline">Sacola</span>
             <span className="font-mono-num text-xs px-1.5 py-0.5 rounded bg-white/15">
               {cartCount > 0 ? `${cartCount} · ${formatBRL(cartSubtotalCents)}` : '0'}
             </span>

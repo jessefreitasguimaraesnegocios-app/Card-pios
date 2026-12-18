@@ -1,3 +1,5 @@
+import {api} from '../lib/store'
+import {Dashboard} from './Dashboard'
 import { useEffect, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
@@ -34,7 +36,7 @@ import {
   WHITE_LABEL_PRESETS,
 } from '../data/cantimSeed';
 import {
-  BOOTSTRAP_ADMIN_EMAIL,
+
   removeCategory,
   removeMenuItem,
   saveCategory,
@@ -78,7 +80,10 @@ export function AdminPanel({
   orders,
   hasFirestoreSeed,
 }: AdminPanelProps) {
-  const [activeTab, setActiveTab] = useState<AdminTab>('kds');
+  const [role,setRole]=useState('')
+useEffect(()=>{if(isAdmin)api('access').then(x=>setRole(x.role));else setRole('')},[user,isAdmin])
+const restricted=!role||role==='kitchen'
+const [activeTab, setActiveTab] = useState<AdminTab>('kds');
   const [kdsStation, setKdsStation] = useState<KdsStationFilter>('all');
   const [draftSettings, setDraftSettings] = useState<RestaurantSettings>(settings);
   const [savingSettings, setSavingSettings] = useState(false);
@@ -236,23 +241,23 @@ export function AdminPanel({
           ? 'Cozinha iniciou o preparo.'
           : 'Bar preparando as bebidas.';
 
-    await updateOrderWorkflowAdmin(order, {
+    if(!await updateOrderWorkflowAdmin(order, {
       ...(station === 'kitchen' ? { kitchenStatus: next } : { barStatus: next }),
       customerMessage: messageDrafts[order.id] ?? autoMsg,
-    });
+    }))return;
     showToast(`Pedido ${order.orderNumber} atualizado.`);
   };
 
   const handleSendCustomerMessage = async (order: OrderRecord, text?: string) => {
     const msg = (text ?? messageDrafts[order.id] ?? '').trim();
     if (!msg) return;
-    await updateOrderWorkflowAdmin(order, { customerMessage: msg });
+    if(!await updateOrderWorkflowAdmin(order, { customerMessage: msg }))return;
     setMessageDrafts((prev) => ({ ...prev, [order.id]: msg }));
     showToast(`Mensagem enviada para o cliente do pedido ${order.orderNumber}.`);
   };
 
   const handleOrderStatus = async (order: OrderRecord, status: OrderStatus) => {
-    await updateOrderWorkflowAdmin(order, { status });
+    if(!await updateOrderWorkflowAdmin(order, { status }))return;
     showToast(`Status do pedido ${order.orderNumber} alterado.`);
   };
 
@@ -286,7 +291,7 @@ export function AdminPanel({
           </div>
 
           <p className="text-sm text-[#4B4D49] leading-relaxed">
-            Entre com a conta Google administrativa ({BOOTSTRAP_ADMIN_EMAIL}) para editar preços, fotos, categorias, cores white-label, horários, Espaço Kids, música ao vivo e operar a fila da Cozinha e do Bar.
+            Entre com a conta Google administrativa para editar preços, fotos, categorias, cores white-label, horários, Espaço Kids, música ao vivo e operar a fila da Cozinha e do Bar.
           </p>
 
           {user && !isAdmin && (
@@ -321,7 +326,7 @@ export function AdminPanel({
   }
 
   const activeKdsOrders = orders.filter(
-    (o) => o.status !== 'completed' && o.status !== 'cancelled'
+    (o) => (o.paymentProvider!=='infinitepay'||o.status!=='pending')&&o.status !== 'completed' && o.status !== 'cancelled'
   );
 
   const filteredKdsOrders = activeKdsOrders.filter((order) => {
@@ -332,19 +337,19 @@ export function AdminPanel({
 
   return (
     <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-10">
-      {/* Top Admin Header */}
+      <Dashboard orders={orders} items={items} settings={settings}/>
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 mb-6 border-b border-black/[0.08]">
         <div>
           <p className="text-xs text-[#5C5E5A] mb-1">
             Conectado como {user.email}
           </p>
           <h1 className="font-display text-3xl font-semibold text-[#161816]">
-            Gestão, Cozinha, Bar & White-Label
+            {restricted?'Cozinha e bar':'Gestão do restaurante'}
           </h1>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {!hasFirestoreSeed && (
+          {!restricted&&!hasFirestoreSeed && (
             <button
               type="button"
               disabled={seeding}
@@ -382,7 +387,7 @@ export function AdminPanel({
           { id: 'branding', label: 'White-Label & Cores', icon: Palette },
           { id: 'options', label: 'Horários & Opcionais', icon: Clock },
           { id: 'payments', label: 'InfinitePay & Caixa', icon: CreditCard },
-        ].map((tab) => {
+        ].filter(tab=>!restricted||tab.id==='kds').map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
           return (
@@ -1046,7 +1051,7 @@ export function AdminPanel({
       )}
 
       {/* TAB 4: WHITE-LABEL BRANDING & COLORS */}
-      {activeTab === 'branding' && (
+      {activeTab==='branding'&&<label className='tools'>Logo da loja<input type='url' value={draftSettings.logo||''} onChange={e=>setDraftSettings({...draftSettings,logo:e.target.value})}/></label>}{activeTab === 'branding' && (
         <form onSubmit={handleSaveSettings} className="space-y-8">
           {/* 1-Click White-Label Presets */}
           <div className="bg-white border border-black/10 rounded-xl p-6">
@@ -1562,7 +1567,8 @@ export function AdminPanel({
       )}
 
       {/* TAB 6: INFINITEPAY & ORDER HISTORY */}
-      {activeTab === 'payments' && (
+      {activeTab==='payments'&&<div className="tools"><label><input type="checkbox" checked={!!draftSettings.payOnDelivery} onChange={e=>setDraftSettings({...draftSettings,payOnDelivery:e.target.checked})}/> Aceitar pagamento na entrega</label><small>{settings.online?'Checkout online configurado':'Checkout online indisponível. Confira a InfiniteTag, a chave da loja e a URL pública HTTPS no servidor.'}</small></div>}
+{activeTab === 'payments' && (
         <div className="space-y-8">
           <form
             onSubmit={handleSaveSettings}
@@ -1579,7 +1585,7 @@ export function AdminPanel({
                 <input
                   type="text"
                   maxLength={80}
-                  value={draftSettings.infinitePayHandle}
+                  disabled={role==='manager'} value={draftSettings.infinitePayHandle}
                   onChange={(e) =>
                     setDraftSettings({
                       ...draftSettings,
@@ -1701,14 +1707,14 @@ export function AdminPanel({
                           <div className="flex items-center gap-2">
                             <button
                               type="button"
-                              onClick={() => handleOrderStatus(order, 'paid')}
+                              disabled={order.paymentProvider!=='counter'||!!order.paidAt||order.status==='cancelled'} onClick={() => {if(confirm('Confirmar recebimento no estabelecimento?'))handleOrderStatus(order, 'paid')}}
                               className="px-2.5 py-1 rounded border border-black/15 text-xs font-semibold hover:bg-black/5"
                             >
                               Confirmar Pago
                             </button>
                             <button
                               type="button"
-                              onClick={() => handleOrderStatus(order, 'cancelled')}
+                              disabled={!!order.paidAt||order.status==='cancelled'||order.paymentProvider==='infinitepay'} onClick={() => handleOrderStatus(order, 'cancelled')}
                               className="px-2.5 py-1 rounded border border-red-200 text-xs font-semibold text-red-700 hover:bg-red-50"
                             >
                               Cancelar

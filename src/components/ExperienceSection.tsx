@@ -84,7 +84,7 @@ export function ExperienceSection({ settings }: ExperienceSectionProps) {
           <div className={settings.showHours ? 'lg:col-span-7 space-y-6' : 'lg:col-span-12 space-y-6'}>
             {settings.showKidsSpace && (
               <div className="border border-black/10 rounded-xl p-6 sm:p-7">
-                <div className="flex items-start justify-between gap-4 mb-3">
+                <div className="flex flex-wrap items-start justify-between gap-4 mb-3">
                   <div className="flex items-center gap-3">
                     <div
                       className="w-9 h-9 rounded-lg flex items-center justify-center text-white shrink-0"
@@ -100,7 +100,7 @@ export function ExperienceSection({ settings }: ExperienceSectionProps) {
                     </div>
                   </div>
                   {settings.kidsSpaceFee && (
-                    <span className="font-mono-num text-xs font-medium text-[#161816] whitespace-nowrap">
+                    <span className="font-mono-num text-xs font-medium text-[#161816] text-right break-words min-w-0">
                       {settings.kidsSpaceFee}
                     </span>
                   )}
@@ -118,7 +118,7 @@ export function ExperienceSection({ settings }: ExperienceSectionProps) {
 
             {settings.showLiveMusic && (
               <div className="border border-black/10 rounded-xl p-6 sm:p-7">
-                <div className="flex items-start justify-between gap-4 mb-3">
+                <div className="flex flex-wrap items-start justify-between gap-4 mb-3">
                   <div className="flex items-center gap-3">
                     <div
                       className="w-9 h-9 rounded-lg flex items-center justify-center text-white shrink-0"
@@ -134,7 +134,7 @@ export function ExperienceSection({ settings }: ExperienceSectionProps) {
                     </div>
                   </div>
                   {settings.liveMusicCover && (
-                    <span className="font-mono-num text-xs font-medium text-[#161816] whitespace-nowrap">
+                    <span className="font-mono-num text-xs font-medium text-[#161816] text-right break-words min-w-0">
                       {settings.liveMusicCover}
                     </span>
                   )}

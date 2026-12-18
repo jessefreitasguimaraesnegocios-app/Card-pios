@@ -1,0 +1,369 @@
+{
+  "settings": {
+    "name": "Osteria Notturna",
+    "tagline": "Massas artesanais, pizzas de fermentação natural 48h e carta de vinhos selecionados.",
+    "neighborhood": "Lourdes · Belo Horizonte",
+    "address": "Rua Curitiba, 1420 – Lourdes, Belo Horizonte - MG",
+    "phone": "(31) 3347-8900",
+    "instagram": "@cantimbh",
+    "heroImageUrl": "/src/assets/images/hero_cantim_savassi_1797127843169.jpg",
+    "primaryColor": "#2B1818",
+    "accentColor": "#9C4221",
+    "bgColor": "#F8F6F3",
+    "infinitePayHandle": "",
+    "deliveryFeeCents": 1200,
+    "enableTableService": true,
+    "enableDelivery": true,
+    "showHours": true,
+    "hoursSummary": "Almoço diário a partir das 11h · Happy hour e à la carte até 00h nos fins de semana.",
+    "hoursLunchNote": "Almoço com comida caseira e pratos executivos · Noite com petiscos, porções e drinks.",
+    "hoursSchedule": {
+      "seg": "11:00 – 15:00",
+      "ter": "11:00 – 23:00",
+      "qua": "11:00 – 23:00",
+      "qui": "11:00 – 23:00",
+      "sex": "11:00 – 00:00",
+      "sab": "11:00 – 00:00",
+      "dom": "11:00 – 22:00"
+    },
+    "showKidsSpace": true,
+    "kidsSpaceTitle": "Espaço Kids Monitorado",
+    "kidsSpaceDescription": "Área fechada e segura com brinquedoteca, oficinas lúdicas e monitoras dedicadas para as crianças aproveitarem enquanto você relaxa à mesa.",
+    "kidsSpaceHours": "Terça a Domingo · 11h30 às 22h30",
+    "kidsSpaceFee": "R$ 15,00 por criança (tempo livre)",
+    "showLiveMusic": true,
+    "liveMusicTitle": "Música ao Vivo na Varanda",
+    "liveMusicArtist": "MPB, Samba Raiz e Jazz Acústico com artistas de BH",
+    "liveMusicSchedule": "Quinta a Sábado · a partir das 19h30",
+    "liveMusicCover": "Couvert artístico opcional R$ 12,00",
+    "showAmenities": true,
+    "amenities": [
+      "Espaço Kids com monitoras",
+      "Chopp sempre abaixo de 0°C",
+      "Mesas internas e varanda aberta",
+      "Aceitamos reservas para grupos"
+    ],
+    "logo": "",
+    "updatedAt": {
+      "type": "firestore/timestamp/1.0",
+      "seconds": 1797132284,
+      "nanoseconds": 717000000
+    }
+  },
+  "categories": [
+    {
+      "name": "Chopp & Cervejas",
+      "kind": "drink",
+      "order": 4,
+      "active": true,
+      "updatedAt": {
+        "type": "firestore/timestamp/1.0",
+        "seconds": 1797132471,
+        "nanoseconds": 250000000
+      },
+      "id": "cat_cervejas"
+    },
+    {
+      "name": "Drinks & Coquetéis",
+      "kind": "drink",
+      "order": 3,
+      "active": true,
+      "updatedAt": {
+        "type": "firestore/timestamp/1.0",
+        "seconds": 1797132471,
+        "nanoseconds": 250000000
+      },
+      "id": "cat_drinks"
+    },
+    {
+      "name": "Pratos & Almoço",
+      "kind": "food",
+      "order": 2,
+      "active": true,
+      "updatedAt": {
+        "type": "firestore/timestamp/1.0",
+        "seconds": 1797132471,
+        "nanoseconds": 250000000
+      },
+      "id": "cat_pratos_almoco"
+    },
+    {
+      "name": "Sem Álcool & Sobremesas",
+      "kind": "drink",
+      "order": 5,
+      "active": true,
+      "updatedAt": {
+        "type": "firestore/timestamp/1.0",
+        "seconds": 1797132471,
+        "nanoseconds": 250000000
+      },
+      "id": "cat_sem_alcool"
+    },
+    {
+      "name": "Tira-Gostos & Boteco",
+      "kind": "food",
+      "order": 1,
+      "active": true,
+      "updatedAt": {
+        "type": "firestore/timestamp/1.0",
+        "seconds": 1797132175,
+        "nanoseconds": 134000000
+      },
+      "id": "cat_tira_gostos"
+    }
+  ],
+  "items": [
+    {
+      "name": "Bolinho de Costela & Queijo Minas",
+      "description": "Croquete cremoso de costela bovina desfiada com coração de queijo derretido e aioli de alho assado.",
+      "priceCents": 4890,
+      "categoryId": "cat_tira_gostos",
+      "kind": "food",
+      "imageUrl": "/src/assets/images/dish_boteco_pastel_1797131497408.jpg",
+      "portionInfo": "6 unidades",
+      "featured": false,
+      "available": true,
+      "order": 4,
+      "updatedAt": {
+        "type": "firestore/timestamp/1.0",
+        "seconds": 1797132471,
+        "nanoseconds": 491000000
+      },
+      "id": "item_bolinho_costela"
+    },
+    {
+      "name": "Caipirinha de Cachaça Mineira",
+      "description": "Cachaça artesanal envelhecida em amburana, limão-capeta ou maracujá fresco e açúcar demerara.",
+      "priceCents": 2890,
+      "categoryId": "cat_drinks",
+      "kind": "drink",
+      "imageUrl": "/src/assets/images/drink_caipirinha_ouro_1797131497911.jpg",
+      "portionInfo": "300ml",
+      "featured": false,
+      "available": true,
+      "order": 10,
+      "updatedAt": {
+        "type": "firestore/timestamp/1.0",
+        "seconds": 1797132471,
+        "nanoseconds": 744000000
+      },
+      "id": "item_caipirinha_ouro"
+    },
+    {
+      "name": "Cerveja Original / Spaten 600ml",
+      "description": "Garrafa estalando de gelada servida com camisinha térmica e copos americano ou caldereta.",
+      "priceCents": 1990,
+      "categoryId": "cat_cervejas",
+      "kind": "drink",
+      "imageUrl": "/src/assets/images/drink_chopp_gelado_1797127842531.jpg",
+      "portionInfo": "Garrafa 600ml",
+      "featured": false,
+      "available": true,
+      "order": 12,
+      "updatedAt": {
+        "type": "firestore/timestamp/1.0",
+        "seconds": 1797132471,
+        "nanoseconds": 744000000
+      },
+      "id": "item_cerveja_600"
+    },
+    {
+      "name": "Chopp Pilsen Artesanal 350ml",
+      "description": "Tirado na pressão ideal com colarinho cremoso de dois dedos e temperatura abaixo de zero.",
+      "priceCents": 1490,
+      "categoryId": "cat_cervejas",
+      "kind": "drink",
+      "imageUrl": "/src/assets/images/drink_chopp_gelado_1797127842531.jpg",
+      "portionInfo": "Tulipa 350ml",
+      "featured": true,
+      "available": true,
+      "order": 11,
+      "updatedAt": {
+        "type": "firestore/timestamp/1.0",
+        "seconds": 1797132471,
+        "nanoseconds": 744000000
+      },
+      "id": "item_chopp_pilsen"
+    },
+    {
+      "name": "Tropeiro Clássico da Getúlio",
+      "description": "Feijão roxinho soltinho com farinha de mandioca torrada, couve rasgada, ovo caipira, linguiça artesanal e bife de pernil.",
+      "priceCents": 5890,
+      "categoryId": "cat_pratos_almoco",
+      "kind": "food",
+      "imageUrl": "/src/assets/images/dish_tropeiro_mineiro_1797131498544.jpg",
+      "portionInfo": "Individual bem servido",
+      "featured": false,
+      "available": true,
+      "order": 6,
+      "updatedAt": {
+        "type": "firestore/timestamp/1.0",
+        "seconds": 1797132471,
+        "nanoseconds": 491000000
+      },
+      "id": "item_feijao_tropeiro"
+    },
+    {
+      "name": "Gin Tônica Tangerina & Alecrim",
+      "description": "Gin seco botânico, redução natural de mexerica ponkan, ramo de alecrim fresco e tônica artesanal.",
+      "priceCents": 3690,
+      "categoryId": "cat_drinks",
+      "kind": "drink",
+      "imageUrl": "/src/assets/images/drink_gin_tangerina_1797131498370.jpg",
+      "portionInfo": "Taça 400ml",
+      "featured": false,
+      "available": true,
+      "order": 9,
+      "updatedAt": {
+        "type": "firestore/timestamp/1.0",
+        "seconds": 1797132471,
+        "nanoseconds": 491000000
+      },
+      "id": "item_gin_savassi"
+    },
+    {
+      "name": "Maçã de Peito do Cantim",
+      "description": "Corte bovino cozido lentamente na cerveja preta com mandioca frita crocante na manteiga de garrafa e chimichurri da casa.",
+      "priceCents": 8990,
+      "categoryId": "cat_tira_gostos",
+      "kind": "food",
+      "imageUrl": "/src/assets/images/dish_maca_peito_1797127840622.jpg",
+      "portionInfo": "Serve 2 a 3 pessoas",
+      "featured": true,
+      "available": true,
+      "order": 1,
+      "updatedAt": {
+        "type": "firestore/timestamp/1.0",
+        "seconds": 1797132184,
+        "nanoseconds": 384000000
+      },
+      "id": "item_maca_peito"
+    },
+    {
+      "name": "Moscow Mule do Cantim",
+      "description": "Vodka premium, suco de limão tahiti espremido na hora e nossa espuma cremosa de gengibre artesanal na caneca de cobre.",
+      "priceCents": 3490,
+      "categoryId": "cat_drinks",
+      "kind": "drink",
+      "imageUrl": "/src/assets/images/drink_moscow_mule_1797127842806.jpg",
+      "portionInfo": "300ml · Clássico",
+      "featured": true,
+      "available": true,
+      "order": 8,
+      "updatedAt": {
+        "type": "firestore/timestamp/1.0",
+        "seconds": 1797132471,
+        "nanoseconds": 491000000
+      },
+      "id": "item_moscow_mule"
+    },
+    {
+      "name": "Filé à Parmegiana para Compartilhar",
+      "description": "Filé mignon empanado na farinha panko, molho rústico de tomate pelati, muçarela gratinada, arroz e fritas da casa.",
+      "priceCents": 13800,
+      "categoryId": "cat_pratos_almoco",
+      "kind": "food",
+      "imageUrl": "/src/assets/images/dish_parmegiana_file_1797131498647.jpg",
+      "portionInfo": "Serve 2 pessoas",
+      "featured": false,
+      "available": true,
+      "order": 7,
+      "updatedAt": {
+        "type": "firestore/timestamp/1.0",
+        "seconds": 1797132471,
+        "nanoseconds": 491000000
+      },
+      "id": "item_parmegiana_file"
+    },
+    {
+      "name": "Pastelzinho de Angu da Roça",
+      "description": "Massa tradicional mineira de fubá de moinho d’água recheada com carne de panela desfiada e queijo Canastra meia-cura.",
+      "priceCents": 4490,
+      "categoryId": "cat_tira_gostos",
+      "kind": "food",
+      "imageUrl": "/src/assets/images/dish_boteco_pastel_1797131497408.jpg",
+      "portionInfo": "8 unidades",
+      "featured": false,
+      "available": true,
+      "order": 3,
+      "updatedAt": {
+        "type": "firestore/timestamp/1.0",
+        "seconds": 1797132471,
+        "nanoseconds": 491000000
+      },
+      "id": "item_pastel_angu"
+    },
+    {
+      "name": "Picanha na Brasa Executiva",
+      "description": "Bife de picanha grelhado no ponto, acompanhado de arroz soltinho, feijão preto temperado, farofa crocante de bacon e vinagrete fresco.",
+      "priceCents": 7490,
+      "categoryId": "cat_pratos_almoco",
+      "kind": "food",
+      "imageUrl": "/src/assets/images/dish_prato_executivo_1797127842465.jpg",
+      "portionInfo": "Individual · 420g",
+      "featured": true,
+      "available": true,
+      "order": 5,
+      "updatedAt": {
+        "type": "firestore/timestamp/1.0",
+        "seconds": 1797132471,
+        "nanoseconds": 491000000
+      },
+      "id": "item_picanha_savassi"
+    },
+    {
+      "name": "Pudim de Doce de Leite Mineiro",
+      "description": "Textura lisa e aveludada feito com doce de leite de Viçosa e calda dourada de caramelo salgado.",
+      "priceCents": 2490,
+      "categoryId": "cat_sem_alcool",
+      "kind": "food",
+      "imageUrl": "/src/assets/images/dish_pudim_caramelo_1797131497951.jpg",
+      "portionInfo": "Fatia individual",
+      "featured": false,
+      "available": true,
+      "order": 14,
+      "updatedAt": {
+        "type": "firestore/timestamp/1.0",
+        "seconds": 1797132471,
+        "nanoseconds": 744000000
+      },
+      "id": "item_pudim_doce_leite"
+    },
+    {
+      "name": "Soda Italiana de Frutas Vermelhas & Capim-Santo",
+      "description": "Preparo natural sem álcool com xarope artesanal da casa, água com gás e gelo cristalino.",
+      "priceCents": 1690,
+      "categoryId": "cat_sem_alcool",
+      "kind": "drink",
+      "imageUrl": "/src/assets/images/drink_gin_tangerina_1797131498370.jpg",
+      "portionInfo": "350ml · Zero álcool",
+      "featured": false,
+      "available": true,
+      "order": 13,
+      "updatedAt": {
+        "type": "firestore/timestamp/1.0",
+        "seconds": 1797132471,
+        "nanoseconds": 744000000
+      },
+      "id": "item_soda_gengibre"
+    },
+    {
+      "name": "Torresmo de Barriga Pururuca",
+      "description": "Cubos carnudos de barriga suína curados no limão-capeta, fritos até pururucar e servidos com geleia artesanal de pimenta biquinho.",
+      "priceCents": 5690,
+      "categoryId": "cat_tira_gostos",
+      "kind": "food",
+      "imageUrl": "/src/assets/images/dish_torresmo_petisco_1797127844174.jpg",
+      "portionInfo": "Porção 450g",
+      "featured": true,
+      "available": true,
+      "order": 2,
+      "updatedAt": {
+        "type": "firestore/timestamp/1.0",
+        "seconds": 1797132471,
+        "nanoseconds": 491000000
+      },
+      "id": "item_torresmo_barriga"
+    }
+  ]
+}

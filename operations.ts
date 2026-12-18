@@ -49,7 +49,11 @@ export function catalog(s: Store, device: string) {
     visits: paid.filter((o) => o.device === device).length,
   };
 }
-export function operate(repo: ReturnType<typeof database>, send = fetch) {
+export function operate(
+  repo: ReturnType<typeof database>,
+  send = fetch,
+  checkpoint: () => Promise<void> = async () => {},
+) {
   return async (id: string, a: string, b: any, email: string) => {
     const s = repo.read(id),
       r = role(s, email),
@@ -231,6 +235,7 @@ export function operate(repo: ReturnType<typeof database>, send = fetch) {
       s.orders.unshift(o);
       save();
       if (counter) return result(o);
+      await checkpoint();
       const url = await link(o, id, keyFor(handle), base, send);
       const fresh = repo.read(id),
         order = fresh.orders.find((x) => x.id === oid);

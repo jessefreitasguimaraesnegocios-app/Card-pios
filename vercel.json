@@ -1,0 +1,12 @@
+{
+  "framework": "vite",
+  "regions": ["gru1"],
+  "installCommand": "npm ci --legacy-peer-deps",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "rewrites": [
+    { "source": "/api/store/:shop/:action", "destination": "/api/run?shop=:shop&action=:action" },
+    { "source": "/api/health", "destination": "/api/run?action=health" },
+    { "source": "/:shop", "destination": "/index.html" }
+  ]
+}

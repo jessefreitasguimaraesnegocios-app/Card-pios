@@ -5,10 +5,12 @@ import { randomUUID, createHash } from 'node:crypto';
 const hash = (s: string) => createHash('sha256').update(s).digest('hex');
 const integer = (v: number, max = 1e8) => Number.isInteger(v) && v >= 0 && v <= max;
 const emailOk = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
+export const isPlatformAdmin = (email: string) =>
+  !!email && email === (process.env.PLATFORM_ADMIN || owner).toLowerCase();
 export function role(s: Store, email: string) {
   return !email
     ? ''
-    : email === (process.env.PLATFORM_ADMIN || owner).toLowerCase()
+    : isPlatformAdmin(email)
       ? 'super'
       : email === s.owner
         ? 'owner'
@@ -56,7 +58,7 @@ export function operate(
 ) {
   return async (id: string, a: string, b: any, email: string) => {
     if (id === 'super-admin') {
-      ensure(email && email === (process.env.PLATFORM_ADMIN || owner).toLowerCase(), 'Somente Super Admin');
+      ensure(isPlatformAdmin(email), 'Somente Super Admin');
       if (a === 'stores')
         return repo.ids().map((slug) => {
           const t = repo.read(slug);

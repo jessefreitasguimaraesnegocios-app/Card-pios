@@ -18,6 +18,7 @@ export interface HoursSchedule {
 
 export interface RestaurantSettings {
   logo?: string;
+  unavailable?: boolean;
   online?: boolean;
   payOnDelivery?: boolean;
   name: string;

@@ -14,7 +14,7 @@ export function GuestTools({
   open: () => void;
 }) {
   const [pending, resume] = useState<any>(null);
-  useEffect(() => watch('pending', resume), []);
+  useEffect(() => (settings.online ? watch('pending', resume) : undefined), [settings.online]);
   const [msg, set] = useState('');
   const [dark, toggle] = useState(document.documentElement.classList.contains('night'));
   const { offers: o, visits } = benefits;

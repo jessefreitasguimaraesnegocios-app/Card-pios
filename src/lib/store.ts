@@ -24,6 +24,11 @@ export function watch(action: string, cb: (data: any) => void) {
     timer: number,
     last = '';
   async function tick() {
+    if (document.hidden && last) {
+      timer = window.setTimeout(tick, 5000);
+      return;
+    }
+    let delay = action === 'catalog' ? 60000 : 12000;
     try {
       const result = await api(action);
       const key = JSON.stringify(result);
@@ -32,10 +37,11 @@ export function watch(action: string, cb: (data: any) => void) {
         last = key;
       }
     } catch (e) {
+      delay = 60000;
       const status = document.getElementById('load-status');
       if (status) status.textContent = String(e);
     }
-    if (active) timer = window.setTimeout(tick, action === 'catalog' ? 15000 : 4000);
+    if (active) timer = window.setTimeout(tick, delay);
   }
   tick();
   return () => {

@@ -79,22 +79,22 @@ function AppContent() {
       setDbItems(items);
       setItemsLoaded(true);
     });
-    const unsubBoard = subscribeOrderBoard((entries) => {
-      setOrderBoardEntries(entries);
-    });
 
     return () => {
       unsubAuth();
       unsubSettings();
       unsubCategories();
       unsubItems();
-      unsubBoard();
     };
   }, []);
 
+  useEffect(() => {
+    if (activeView !== 'board' && !activeOrderNsu) return;
+    return subscribeOrderBoard(setOrderBoardEntries);
+  }, [activeView, activeOrderNsu]);
   // Admin-only orders subscription (gated on authReady + isAdmin)
   useEffect(() => {
-    if (!authReady || !isAdmin) {
+    if (!authReady || !isAdmin || activeView !== 'admin') {
       setAdminOrders([]);
       return;
     }
@@ -102,13 +102,13 @@ function AppContent() {
       setAdminOrders(list);
     });
     return () => unsubOrders();
-  }, [authReady, isAdmin]);
+  }, [authReady, isAdmin, activeView]);
 
   const settings = dbSettings || DEFAULT_RESTAURANT_SETTINGS;
   const categories = dbCategories;
   const items = dbItems;
   useEffect(() => {
-    if (itemsLoaded)
+    if (itemsLoaded && !settings.unavailable)
       setCart((old) =>
         old.flatMap((line) => {
           const item = items.find((i) => i.id === line.item.id && i.available);
@@ -215,9 +215,14 @@ function AppContent() {
         onChangeView={setActiveView}
         cartCount={cartCount}
         cartSubtotalCents={cartSubtotalCents}
-        onOpenCart={() => setCartOpen(true)}
+        onOpenCart={() => setCartOpen(!settings.unavailable)}
       />
 
+      {settings.unavailable && (
+        <p role="alert" className="bg-amber-100 text-center p-3">
+          Cardápio inicial para consulta. Pedidos e atendimento temporariamente indisponíveis.
+        </p>
+      )}
       {checkoutBanner && (
         <div className="bg-[#16382C] text-white text-xs sm:text-sm py-2.5 px-4 text-center font-medium">
           {checkoutBanner}
@@ -244,7 +249,7 @@ function AppContent() {
             />
             <GuestTools
               settings={settings}
-              count={cartCount}
+              count={settings.unavailable ? 0 : cartCount}
               total={cartSubtotalCents}
               open={() => setCartOpen(true)}
             />

@@ -103,6 +103,7 @@ export default function SuperAdmin() {
 }
 
 function Management({ email }: { email: string }) {
+  const [offline, offlineName] = useState('');
   const [shops, setShops] = useState<Shop[]>();
   const [error, fail] = useState('');
   const [success, notify] = useState('');
@@ -117,7 +118,9 @@ function Management({ email }: { email: string }) {
     wait(true);
     fail('');
     try {
-      setShops(await api('stores'));
+      const response = await api('stores');
+      offlineName(response.unavailable ? response.principal : '');
+      setShops(response.unavailable ? [] : response);
     } catch (e) {
       setShops(undefined);
       fail(message(e));
@@ -207,17 +210,24 @@ function Management({ email }: { email: string }) {
           <h1>Restaurantes</h1>
           <p>{email}</p>
         </div>
-        <button className="primary" onClick={() => open('new')} disabled={busy}>
+        <button className="primary" onClick={() => open('new')} disabled={busy || !!offline}>
           <Plus size={18} />
           Novo restaurante
         </button>
       </div>
       {success && <p role="status">{success}</p>}
+      {offline && (
+        <div role="alert">
+          <strong>Armazenamento indisponível</strong>Os cadastros e as mensalidades estão temporariamente
+          indisponíveis. O cardápio inicial de {offline} está disponível para consulta.{' '}
+          <a href="/principal">Ver cardápio</a>
+        </div>
+      )}
       <div className="numbers">
         {stats.map(([name, count]) => (
           <button key={name} aria-pressed={filter === name} onClick={() => select(name)}>
             {name}
-            <b>{count}</b>
+            <b>{offline ? '—' : count}</b>
           </button>
         ))}
       </div>
@@ -248,6 +258,7 @@ function Management({ email }: { email: string }) {
           <span>Mensalidade</span>
           <span>Gestão</span>
         </div>
+        {offline && <p className="empty">Use o botão de atualizar após a reativação do armazenamento.</p>}
         {visible.map((s) => (
           <article key={s.slug} className="record">
             <div className="identity">
@@ -276,7 +287,7 @@ function Management({ email }: { email: string }) {
             </button>
           </article>
         ))}
-        {!visible.length && (
+        {!offline && !visible.length && (
           <p className="empty">Nenhum restaurante encontrado. Confira a busca ou altere o filtro.</p>
         )}
       </section>

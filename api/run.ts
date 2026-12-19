@@ -4,19 +4,53 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import type { Request, Response } from 'express';
 import { createStore, database, identity, owner } from '../storage.ts';
-import { operate } from '../operations.ts';
+import { initial } from '../src/pricing.ts';
+import { operate, isPlatformAdmin } from '../operations.ts';
 import catalog from '../catalog-start.json' with { type: 'json' };
 
 const key =
   process.env.VERCEL_ENV === 'production' ? 'production/restaurants.db' : 'preview/restaurants.db';
 const rates = new Map<string, number>();
 let windowEnd = 0;
+let retryAfter = 0;
+function unavailable(shop: string, action: string) {
+  if (shop === 'super-admin' && action === 'stores')
+    return { status: 200, data: { unavailable: true, principal: catalog.settings.name } };
+  if (shop === 'principal' && action === 'catalog')
+    return {
+      status: 200,
+      data: {
+        categories: catalog.categories,
+        items: catalog.items.map((i) => ({ ...i, available: false })),
+        settings: {
+          ...catalog.settings,
+          online: false,
+          enableDelivery: false,
+          enableTableService: false,
+          unavailable: true,
+        },
+        offers: initial,
+        visits: 0,
+      },
+    };
+  return { status: 503, data: { error: 'Armazenamento indisponível. Tente novamente mais tarde.' } };
+}
 
 async function execute(shop: string, action: string, body: any, email: string) {
+  if (shop === 'super-admin' && !isPlatformAdmin(email))
+    return { status: 403, data: { error: 'Somente Super Admin' } };
+  if (Date.now() < retryAfter) return unavailable(shop, action);
   const dir = mkdtempSync(join(tmpdir(), 'menu-'));
   const file = join(dir, 'data.db');
   try {
-    const current = await get(key, { access: 'private', useCache: false });
+    let current;
+    try {
+      current = await get(key, { access: 'private', useCache: false });
+    } catch (err) {
+      console.error('Storage read unavailable', err instanceof Error ? err.constructor.name : 'unknown');
+      retryAfter = Date.now() + 60000;
+      return unavailable(shop, action);
+    }
     if (current && current.statusCode !== 200) throw Error('Storage read failed');
     let version = current?.blob.etag;
     if (current)

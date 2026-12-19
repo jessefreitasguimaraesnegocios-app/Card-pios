@@ -55,6 +55,68 @@ export function operate(
   checkpoint: () => Promise<void> = async () => {},
 ) {
   return async (id: string, a: string, b: any, email: string) => {
+    if (id === 'super-admin') {
+      ensure(email && email === (process.env.PLATFORM_ADMIN || owner).toLowerCase(), 'Somente Super Admin');
+      if (a === 'stores')
+        return repo.ids().map((slug) => {
+          const t = repo.read(slug);
+          return {
+            slug,
+            name: t.settings.name,
+            owner: t.owner,
+            enabled: t.enabled,
+            logo: t.settings.logo,
+            cycles: t.cycles,
+            ...subscription(t),
+          };
+        });
+      const slug = clean(b.slug, 50);
+      ensure(
+        /^[a-z0-9][a-z0-9-]{1,48}$/.test(slug) &&
+          !['api', 'src', 'assets', 'node-modules', 'super-admin'].includes(slug),
+        'Endereço inválido',
+      );
+      if (a === 'create') {
+        ensure(
+          !repo.ids().includes(slug) && emailOk(clean(b.email)) && clean(b.name),
+          'Confira endereço, nome e e-mail',
+        );
+        const t = createStore(clean(b.name), clean(b.email).toLowerCase());
+        t.items = [];
+        t.categories = [];
+        repo.save(slug, t);
+      } else {
+        const target = repo.read(slug);
+        if (a === 'enable') {
+          ensure(slug !== 'principal');
+          ensure(typeof b.enabled === 'boolean');
+          target.enabled = b.enabled;
+        } else if (a === 'cycle') {
+          ensure(
+            /^\d{4}-\d{2}-\d{2}$/.test(b.until) &&
+              new Date(b.until).toISOString().slice(0, 10) === b.until &&
+              b.until > (subscription(target).until || '') &&
+              clean(b.ref) &&
+              integer(b.amount) &&
+              b.amount,
+          );
+          return repo.atomic(() => {
+            repo.db.prepare('INSERT INTO cycles VALUES (?)').run(clean(b.ref));
+            target.cycles.push({
+              until: b.until,
+              ref: clean(b.ref),
+              amount: b.amount,
+              at: Date.now(),
+              by: email,
+            });
+            repo.save(slug, target);
+            return { ok: true };
+          });
+        } else throw Error('Ação desconhecida');
+        repo.save(slug, target);
+      }
+      return { ok: true };
+    }
     const s = repo.read(id),
       r = role(s, email),
       superuser = r === 'super',
@@ -271,18 +333,6 @@ export function operate(
               cycles: s.cycles,
             }
           : {}),
-        stores: superuser
-          ? repo.ids().map((slug) => {
-              const t = repo.read(slug);
-              return {
-                slug,
-                name: t.settings.name,
-                owner: t.owner,
-                enabled: t.enabled,
-                ...subscription(t),
-              };
-            })
-          : [],
       };
     }
     if (a === 'resolve') {
@@ -372,53 +422,7 @@ export function operate(
           }
       save();
       return { count };
-    } else {
-      ensure(superuser, 'Somente Super Admin');
-      const slug = clean(b.slug, 50);
-      ensure(
-        /^[a-z0-9][a-z0-9-]{1,48}$/.test(slug) && !['api', 'src', 'assets', 'node-modules'].includes(slug),
-        'Endereço inválido',
-      );
-      if (a === 'create') {
-        ensure(
-          !repo.ids().includes(slug) && emailOk(clean(b.email)) && clean(b.name),
-          'Confira endereço, nome e e-mail',
-        );
-        const t = createStore(clean(b.name), clean(b.email).toLowerCase());
-        t.items = [];
-        t.categories = [];
-        repo.save(slug, t);
-      } else {
-        const target = repo.read(slug);
-        if (a === 'enable') {
-          ensure(slug !== 'principal');
-          target.enabled = !target.enabled;
-        } else if (a === 'cycle') {
-          ensure(
-            /^\d{4}-\d{2}-\d{2}$/.test(b.until) &&
-              new Date(b.until).toISOString().slice(0, 10) === b.until &&
-              b.until > (subscription(target).until || '') &&
-              clean(b.ref) &&
-              integer(b.amount) &&
-              b.amount,
-          );
-          return repo.atomic(() => {
-            repo.db.prepare('INSERT INTO cycles VALUES (?)').run(clean(b.ref));
-            target.cycles.push({
-              until: b.until,
-              ref: clean(b.ref),
-              amount: b.amount,
-              at: Date.now(),
-              by: email,
-            });
-            repo.save(slug, target);
-            return { ok: true };
-          });
-        } else throw Error('Ação desconhecida');
-        repo.save(slug, target);
-      }
-      return { ok: true };
-    }
+    } else throw Error('Ação desconhecida');
     return save();
   };
 }

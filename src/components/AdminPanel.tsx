@@ -337,6 +337,7 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
 
   return (
     <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-10">
+      {role==='super'&&<a className="inline-flex text-sm font-semibold underline underline-offset-4" href="/super-admin">Abrir Super Admin ↗</a>}
       <Dashboard orders={orders} items={items} settings={settings}/>
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 mb-6 border-b border-black/[0.08]">
         <div>

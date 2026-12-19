@@ -124,8 +124,6 @@ export function Dashboard({
             ? Number(value)
             : value;
       });
-      if (action === 'cycle' && !confirm('O recebimento desta mensalidade foi conferido na InfinitePay?'))
-        return;
       run(action, data);
     };
   }
@@ -339,44 +337,6 @@ export function Dashboard({
               </p>
             ))}
           </details>
-          {p.role === 'super' && (
-            <details>
-              <summary>Super Admin · Restaurantes</summary>
-              <form onSubmit={submit('create')}>
-                <input name="name" required placeholder="Restaurante" />
-                <input name="slug" required placeholder="endereco-da-loja" />
-                <input name="email" type="email" required placeholder="Google do responsável" />
-                <button>Criar restaurante</button>
-              </form>
-              {p.stores.map((t: any) => (
-                <div key={t.slug}>
-                  <div className="row">
-                    <a href={'/' + t.slug}>
-                      {t.name} · /{t.slug}
-                    </a>
-                    {t.owner} · {t.status} {t.until}
-                    {t.slug !== 'principal' && (
-                      <button onClick={() => run('enable', { slug: t.slug })}>
-                        {t.enabled ? 'Suspender' : 'Reativar'}
-                      </button>
-                    )}
-                  </div>
-                  <form onSubmit={submit('cycle', { slug: t.slug })}>
-                    <input required name="ref" placeholder="Referência recebida" />
-                    <label>
-                      Valor R$
-                      <input required name="amount" min=".01" step=".01" type="number" />
-                    </label>
-                    <label>
-                      Pago até
-                      <input required name="until" type="date" />
-                    </label>
-                    <button>Registrar mensalidade</button>
-                  </form>
-                </div>
-              ))}
-            </details>
-          )}
           {shop === 'principal' && (
             <details onToggle={(e) => show(e.currentTarget.open)}>
               <summary>Histórico Firebase · últimos 80</summary>

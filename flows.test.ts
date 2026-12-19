@@ -78,7 +78,7 @@ test('expiração libera estoque e pagamento tardio vai para conciliação', asy
 test('isolamento, QR, equipe, caixa e ciclos', async () => {
   const { run, b, get } = fixture();
   const email = 'team@example.com';
-  await run('principal', 'create', { slug: 'beta', name: 'Beta', email }, owner);
+  await run('super-admin', 'create', { slug: 'beta', name: 'Beta', email }, owner);
   await assert.rejects(run('principal', 'panel', {}, email));
   await assert.rejects(run('beta', 'checkout', b, ''));
   await run('principal', 'call', { kind: 'Conta', table: '3' }, '');
@@ -93,9 +93,9 @@ test('isolamento, QR, equipe, caixa e ciclos', async () => {
   assert.equal(get().orders[0].status, 'completed');
   const cycle = { slug: 'beta', ref: '1', until: '2027-01-01', amount: 10000 };
   await assert.rejects(run('beta', 'cycle', cycle, email));
-  await run('principal', 'cycle', cycle, owner);
-  await assert.rejects(run('principal', 'cycle', { ...cycle, until: '2027-02-01' }, owner));
-  await run('principal', 'cycle', { ...cycle, ref: '2', until: '2027-02-01' }, owner);
+  await run('super-admin', 'cycle', cycle, owner);
+  await assert.rejects(run('super-admin', 'cycle', { ...cycle, until: '2027-02-01' }, owner));
+  await run('super-admin', 'cycle', { ...cycle, ref: '2', until: '2027-02-01' }, owner);
   assert.equal(subscription(get()).status, 'Aguardando pagamento');
   assert.equal(subscription({ ...get(), cycles: [cycle] }, '2027-01-02').status, 'Em atraso');
 });
@@ -151,4 +151,21 @@ test('falha de rede não cria link duplicado e a loja não usa a chave de outra'
   repo.save('outro', s);
   await assert.rejects(run('outro', 'checkout', b, ''));
   assert.equal(count, 1);
+});
+
+test('gestão global exige Super Admin e fica fora das lojas', async () => {
+  const { run } = fixture();
+  const email = 'dono@example.com';
+  const data = { slug: 'cafe', name: 'Café', email };
+  await assert.rejects(run('super-admin', 'stores', {}, ''));
+  await assert.rejects(run('super-admin', 'create', { ...data, slug: 'super-admin' }, owner));
+  await assert.rejects(run('principal', 'create', data, owner));
+  await run('super-admin', 'create', data, owner);
+  for (const action of ['stores', 'create', 'enable', 'cycle'])
+    await assert.rejects(run('super-admin', action, data, email), /Somente Super Admin/);
+  assert.equal((await run('cafe', 'panel', {}, owner)).stores, undefined);
+  await run('super-admin', 'enable', { slug: 'cafe', enabled: false }, owner);
+  const list = await run('super-admin', 'stores', {}, owner);
+  assert.equal(list.find((t: any) => t.slug === 'cafe').enabled, false);
+  await assert.rejects(run('super-admin', 'enable', { slug: 'principal', enabled: false }, owner));
 });

@@ -220,7 +220,7 @@ function AppContent() {
 
       {settings.unavailable && (
         <p role="alert" className="bg-amber-100 text-center p-3">
-          Cardápio inicial para consulta. Pedidos e atendimento temporariamente indisponíveis.
+          Site em construção. Consulte o cardápio. Os pedidos ainda estão desativados.
         </p>
       )}
       {checkoutBanner && (

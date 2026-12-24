@@ -1,3 +1,4 @@
+import { publicCatalog } from '../construction.ts';
 import { session, target, PersistenceError } from '../firestore-store.ts';
 import type { Request, Response } from 'express';
 import { identity } from '../storage.ts';
@@ -8,17 +9,17 @@ import catalog from '../catalog-start.json' with { type: 'json' };
 const rates = new Map<string, number>();
 let windowEnd = 0;
 
-function unavailable(shop: string, action: string) {
+function unavailable(shop: string, action: string, source = catalog) {
   if (shop === 'super-admin' && action === 'stores')
     return { status: 200, data: { unavailable: true, principal: catalog.settings.name } };
   if (shop === 'principal' && action === 'catalog')
     return {
       status: 200,
       data: {
-        categories: catalog.categories,
-        items: catalog.items.map((i) => ({ ...i, available: false })),
+        categories: source.categories,
+        items: source.items.map((i) => ({ ...i, available: false })),
         settings: {
-          ...catalog.settings,
+          ...source.settings,
           online: false,
           enableDelivery: false,
           enableTableService: false,
@@ -35,8 +36,11 @@ async function execute(shop: string, action: string, body: any, email: string) {
   if (shop === 'super-admin' && !isPlatformAdmin(email))
     return { status: 403, data: { error: 'Somente Super Admin' } };
 
-  const root = target(process.env.VERCEL_ENV === 'production' ? 'production' : 'preview');
-  const state = await session(root, shop).catch(() => null);
+  const root = target('construction');
+  const state = await session(root, shop).catch((err) => {
+    console.error('Firestore read', err.code, err.name);
+    return null;
+  });
   if (!state) {
     return unavailable(shop, action);
   }
@@ -69,11 +73,26 @@ export default async function handler(req: Request, res: Response) {
   res.setHeader('Cache-Control', 'no-store');
   const shop = String(req.query.shop || ''),
     action = String(req.query.action || '');
+  if (process.env.VERCEL_ENV !== 'production' || process.env.CARDAPIOS_MODE === 'catalog') {
+    if (action === 'health') {
+      const live = await publicCatalog().then(
+        () => true,
+        () => false,
+      );
+      return res.status(200).json({ ok: true, mode: 'construction', storage: live ? 'firestore' : 'static' });
+    }
+    if (req.method === 'POST' && shop === 'principal' && action === 'catalog') {
+      const source = await publicCatalog().catch(() => catalog);
+      const result = unavailable(shop, action, source);
+      return res.status(result.status).json(result.data);
+    }
+    return res.status(503).json({ error: 'Site em construção. Pedidos e atendimento estão desativados.' });
+  }
   if (action === 'health') {
     try {
-      const root = target(process.env.VERCEL_ENV === 'production' ? 'production' : 'preview');
+      const root = target('construction');
       const ready = (await root.get()).exists;
-      return res.status(ready ? 200 : 503).json({ ok: ready, storage: ready });
+      return res.status(ready ? 200 : 503).json({ ok: ready, storage: 'firestore', mode: 'construction' });
     } catch {
       return res.status(503).json({ ok: false, storage: false });
     }

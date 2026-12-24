@@ -5,8 +5,30 @@ import { createHash } from 'node:crypto';
 import { database } from './storage.ts';
 import config from './firebase-applet-config.json' with { type: 'json' };
 
+import { Firestore as CloudFirestore } from '@google-cloud/firestore';
+import { IdentityPoolClient } from 'google-auth-library';
+import { getVercelOidcToken } from '@vercel/oidc';
+function vercelFirestore() {
+  const authClient = new IdentityPoolClient({
+    type: 'external_account',
+    audience:
+      '//iam.googleapis.com/projects/611595687568/locations/global/workloadIdentityPools/cardapios-prod/providers/vercel',
+    subject_token_type: 'urn:ietf:params:oauth:token-type:jwt',
+    token_url: 'https://sts.googleapis.com/v1/token',
+    subject_token_supplier: { getSubjectToken: async () => getVercelOidcToken() },
+    scopes: ['https://www.googleapis.com/auth/datastore'],
+  });
+  return new CloudFirestore({
+    projectId: config.projectId,
+    databaseId: config.firestoreDatabaseId,
+    preferRest: true,
+    authClient,
+  });
+}
+
 let client: Firestore;
 export function firestore() {
+  if (!client && process.env.VERCEL_ENV === 'production') client = vercelFirestore();
   if (!client) {
     const secret = process.env.CARDAPIOS_FIREBASE_ADMIN;
     const credential = secret ? cert(JSON.parse(secret)) : applicationDefault();
@@ -15,7 +37,7 @@ export function firestore() {
   }
   return client;
 }
-export function target(mode: 'production' | 'preview') {
+export function target(mode: 'production' | 'preview' | 'construction') {
   return firestore().collection('cardapios_v1').doc(mode);
 }
 const digest = (s: string) => createHash('sha256').update(s).digest('hex');

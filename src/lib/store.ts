@@ -24,7 +24,7 @@ export function watch(action: string, cb: (data: any) => void) {
     timer: number,
     last = '';
   async function tick() {
-    if (document.hidden && last) {
+    if (document.hidden) {
       timer = window.setTimeout(tick, 5000);
       return;
     }
@@ -32,6 +32,7 @@ export function watch(action: string, cb: (data: any) => void) {
     try {
       const result = await api(action);
       const key = JSON.stringify(result);
+      if (active && last === key) delay = action === 'catalog' ? 180000 : 20000;
       if (active && last !== key) {
         cb(result);
         last = key;

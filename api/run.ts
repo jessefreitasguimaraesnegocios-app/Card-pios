@@ -1,18 +1,13 @@
-import { get, put, BlobPreconditionFailedError } from '@vercel/blob';
-import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
-import { tmpdir } from 'node:os';
+import { session, target, PersistenceError } from '../firestore-store.ts';
 import type { Request, Response } from 'express';
-import { createStore, database, identity, owner } from '../storage.ts';
+import { identity } from '../storage.ts';
 import { initial } from '../src/pricing.ts';
 import { operate, isPlatformAdmin } from '../operations.ts';
 import catalog from '../catalog-start.json' with { type: 'json' };
 
-const key =
-  process.env.VERCEL_ENV === 'production' ? 'production/restaurants.db' : 'preview/restaurants.db';
 const rates = new Map<string, number>();
 let windowEnd = 0;
-let retryAfter = 0;
+
 function unavailable(shop: string, action: string) {
   if (shop === 'super-admin' && action === 'stores')
     return { status: 200, data: { unavailable: true, principal: catalog.settings.name } };
@@ -39,77 +34,50 @@ function unavailable(shop: string, action: string) {
 async function execute(shop: string, action: string, body: any, email: string) {
   if (shop === 'super-admin' && !isPlatformAdmin(email))
     return { status: 403, data: { error: 'Somente Super Admin' } };
-  if (Date.now() < retryAfter) return unavailable(shop, action);
-  const dir = mkdtempSync(join(tmpdir(), 'menu-'));
-  const file = join(dir, 'data.db');
+
+  const root = target(process.env.VERCEL_ENV === 'production' ? 'production' : 'preview');
+  const state = await session(root, shop).catch(() => null);
+  if (!state) {
+    return unavailable(shop, action);
+  }
+  const { repo, persist } = state;
   try {
-    let current;
+    const run = operate(repo, fetch, persist);
+    let result;
     try {
-      current = await get(key, { access: 'private', useCache: false });
-    } catch (err) {
-      console.error('Storage read unavailable', err instanceof Error ? err.constructor.name : 'unknown');
-      retryAfter = Date.now() + 60000;
-      return unavailable(shop, action);
-    }
-    if (current && current.statusCode !== 200) throw Error('Storage read failed');
-    let version = current?.blob.etag;
-    if (current)
-      writeFileSync(file, Buffer.from(await new globalThis.Response(current.stream).arrayBuffer()));
-    const repo = database(file);
-    try {
-      const changes = () => Number(repo.db.prepare('SELECT total_changes() AS n').get()?.n);
-      let saved = changes();
-      const persist = async () => {
-        if (changes() === saved) return;
-        const result = await put(key, readFileSync(file), {
-          access: 'private',
-          addRandomSuffix: false,
-          allowOverwrite: !!version,
-          ifMatch: version,
-          contentType: 'application/octet-stream',
-        });
-        version = result.etag;
-        saved = changes();
+      result = await run(shop, action, body, email);
+    } catch (error) {
+      if (error instanceof PersistenceError) throw error;
+      const message = error instanceof Error ? error.message : '';
+      return {
+        status: 400,
+        data: {
+          error:
+            /^[A-Za-zÀ-ÿ0-9 ,.áéíóúãçêâô!]+$/.test(message) && message.length < 160
+              ? message
+              : 'Não foi possível concluir a operação.',
+        },
       };
-      if (!current) {
-        const store = createStore(catalog.settings.name, owner);
-        Object.assign(store, catalog);
-        repo.save('principal', store);
-        await persist();
-      }
-      const run = operate(repo, fetch, persist);
-      let result;
-      try {
-        result = await run(shop, action, body, email);
-      } catch (error) {
-        if (error instanceof BlobPreconditionFailedError) throw error;
-        const message = error instanceof Error ? error.message : '';
-        return {
-          status: 400,
-          data: {
-            error:
-              /^[A-Za-zÀ-ÿ0-9 ,.áéíóúãçêâô!]+$/.test(message) && message.length < 160
-                ? message
-                : 'Não foi possível concluir a operação.',
-          },
-        };
-      }
-      await persist();
-      return { status: 200, data: result };
-    } finally {
-      repo.db.close();
     }
+    await persist();
+    return { status: 200, data: result };
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    repo.db.close();
   }
 }
-
 export default async function handler(req: Request, res: Response) {
   res.setHeader('Cache-Control', 'no-store');
   const shop = String(req.query.shop || ''),
     action = String(req.query.action || '');
-  if (action === 'health')
-    return res.status(200).json({ ok: true, storage: !!process.env.BLOB_READ_WRITE_TOKEN });
+  if (action === 'health') {
+    try {
+      const root = target(process.env.VERCEL_ENV === 'production' ? 'production' : 'preview');
+      const ready = (await root.get()).exists;
+      return res.status(ready ? 200 : 503).json({ ok: ready, storage: ready });
+    } catch {
+      return res.status(503).json({ ok: false, storage: false });
+    }
+  }
   if (
     req.method !== 'POST' ||
     !req.headers['content-type']?.startsWith('application/json') ||

@@ -233,8 +233,8 @@ export function CartCheckoutDrawer({
                     <span>Checkout Oficial InfinitePay</span>
                   </div>
                   <p className="text-sm text-[#5C5E5A]">
-                    Clique abaixo para pagar com Pix instantâneo ou cartão de crédito em até 12x no ambiente
-                    seguro da InfinitePay.
+                    Pague uma única vez na InfinitePay. Se já pagou ou se passaram mais de 30 minutos,
+                    consulte o restaurante antes de usar o link.
                   </p>
                   <a
                     href={checkoutResult.checkoutUrl}

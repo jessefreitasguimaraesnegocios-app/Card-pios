@@ -115,6 +115,7 @@ export interface OrderRecord {
   paymentProvider: 'infinitepay' | 'infinitepay_demo' | 'counter';
   paidAt?: number;
   review?: boolean;
+  extraTransactions?: string[];
   checkoutUrl?: string;
   createdAt?: unknown;
   updatedAt?: unknown;

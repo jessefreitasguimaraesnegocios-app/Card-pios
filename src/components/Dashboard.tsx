@@ -173,7 +173,7 @@ export function Dashboard({
           <div className="row" key={o.id}>
             {o.orderNumber} · {o.customerName} · {money(o.totalCents)}{' '}
             {o.review
-              ? 'Pagamento tardio · conciliar'
+              ? (o.extraTransactions?.length ? 'Pagamento adicional · conciliar' : 'Pagamento tardio · conciliar')
               : o.paidAt
                 ? 'Pago'
                 : o.status === 'cancelled'

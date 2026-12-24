@@ -6,7 +6,7 @@ A identidade federada da Vercel aceita somente o projeto card-pios da equipe con
 
 Mantenha `cardapios_v1/**` bloqueado para clientes diretos. As regras do SDK cliente não restringem o acesso do servidor via IAM. O Firebase Auth identifica o usuário. A API controla permissões e mantém pagamentos, pedidos e ciclos privados. Confirme que visitantes não conseguem listar lojas ou consultar pedidos administrativos.
 
-A chave da InfinitePay só deve sair do servidor em chamadas ao provedor. A tag identifica o recebedor. Confirme a transação e o valor no servidor antes de liberar o pedido. O redirecionamento do navegador não comprova pagamento. Veja [Operação](OPERACAO.md) e [Migração](FIRESTORE.md).
+O checkout usa a InfiniteTag da loja sem chave de API. Aceite alterações da tag apenas pelo proprietário e pelo Super Admin. Ignore a tag enviada pelo comprador. Use a tag persistida no pedido para confirmar até cobranças anteriores à troca de conta. Confirme a transação e o valor no servidor antes de liberar o pedido. O redirecionamento do navegador não comprova pagamento. Veja [Operação](OPERACAO.md) e [Migração](FIRESTORE.md).
 
 ## Regras das coleções originais
 

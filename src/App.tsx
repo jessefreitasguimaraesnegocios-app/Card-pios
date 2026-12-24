@@ -138,7 +138,9 @@ function AppContent() {
       if (orderNsu && transactionNsu && slug) {
         api('verify', { orderNsu, transactionNsu, slug })
           .then((res) => {
-            if (res.paid) {
+            if (res.review || !res.paid) {
+              setCheckoutBanner('Consulte a equipe para conferir o pagamento. Não pague novamente.');
+            } else if (res.paid) {
               setCheckoutBanner('Pagamento confirmado na InfinitePay.');
               history.replaceState(null, '', location.pathname);
             }

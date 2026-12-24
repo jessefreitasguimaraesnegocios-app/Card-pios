@@ -28,17 +28,20 @@ Cadastre custo e saldo disponível por item. O estoque é reservado ao enviar o 
 
 ## InfinitePay
 
-**Situação verificada em 24/12/2026.** O checkout existe em `operations.ts` e `payment.ts`. A loja principal retornou `settings.online=false`. A InfiniteTag estava vazia e a Vercel não tinha a chave nem `APP_URL` em Production. A alteração de banco não ativa o checkout.
+### Recebimento por restaurante
 
-1. No painel da loja principal, cadastre a InfiniteTag da conta que receberá as vendas.
-2. Na Vercel, configure `APP_URL=https://card-pios.vercel.app` em Production. Use a origem HTTPS, sem caminho ou parâmetros.
-3. Cadastre a chave da mesma conta como segredo de servidor em `INFINITEPAY_KEY_PRINCIPAL`. Para a loja principal, o código aceita também `INFINITEPAY_API_KEY` como alternativa. A variável opcional `INFINITEPAY_TAG_PRINCIPAL`, sem o sinal de dólar, bloqueia a chave se a tag divergir. Para outra loja, substitua PRINCIPAL pelo identificador em maiúsculas com hífens convertidos em sublinhados.
-4. Faça novo deploy e consulte `POST /api/store/principal/catalog` com corpo JSON vazio `{}`. O campo `settings.online=true` indica configuração presente. Ainda é necessário validar o retorno, o webhook e a confirmação no servidor. Nenhuma cobrança real foi efetuada nesta verificação.
+1. Habilite o Checkout Integrado na conta InfinitePay do restaurante.
+2. Na loja, acesse **InfinitePay & Caixa**, informe a InfiniteTag com ou sem o sinal de dólar e clique em **Salvar Pagamentos**. Confira o recebedor antes de confirmar. Somente o proprietário ou Super Admin pode trocar a tag. Para desativar pagamentos online, limpe o campo e salve.
+3. A Vercel já tem APP_URL configurada como https://card-pios.vercel.app. Se o domínio mudar, atualize a origem HTTPS e publique novamente. Cada loja precisa apenas da tag. O indicador online verifica o formato e a configuração local. Ele não comprova titularidade nem habilitação da conta.
 
-A [documentação da InfinitePay](https://www.infinitepay.io/checkout-documentacao) exige chave para as opções usadas pelo site, incluindo pagamento único, validade do link e exigência de endereço. Mantenha a chave fora do navegador, do Git e dos logs. Evite trocar credenciais com cobranças pendentes.
+O servidor calcula o total em centavos e guarda a tag no pedido antes de criar o link. O [checkout da InfinitePay](https://www.infinitepay.io/checkout-documentacao) recebe a tag da loja, sem chave de API e sem opções avançadas. As vendas vão para a conta da tag informada. Mudanças de tag afetam apenas os próximos pedidos.
 
-O [checkout](https://www.infinitepay.io/checkout-documentacao) usa /api/store/LOJA/webhook e redireciona para /LOJA?checkout=return. O servidor confere o pagamento antes de liberar a cozinha. Se a geração do link ficar inconclusiva, confira a conta antes de repetir. As reservas online expiram após 30 minutos e são liberadas na próxima consulta. Pagamentos tardios ficam sinalizados nas comandas para conferência e eventual estorno manual.
+O retorno em /LOJA?checkout=return e o webhook em /api/store/LOJA/webhook acionam a confirmação no servidor via /payment_check. Somente um pagamento confirmado com o valor original correto libera o pedido online. Se o link não for gerado ou houver dúvida sobre o pagamento, consulte a conta antes de repetir.
+
+O estoque fica reservado por 30 minutos, com liberação na próxima consulta. O link pode continuar ativo e permitir mais de um pagamento. Confira pagamentos tardios e adicionais em **Comandas e impressão** e concilie com a InfinitePay. Estornos são manuais.
+
+### Mensalidade da plataforma
 
 Crie o [plano recorrente](https://ajuda.infinitepay.io/pt-BR/articles/9232324-como-automatizar-cobrancas-com-o-planos-e-recorrencias) na conta da plataforma. Confira valor e periodicidade e preencha PLATFORM_PLAN_URL com o link hospedado. Confira cada recebimento no provedor e registre loja, referência única, valor e validade no Super Admin. A situação financeira é independente da suspensão manual. Não há ativação por simples retorno de um link.
 
-Antes de liberar vendas, valide login, domínio HTTPS, credenciais por estabelecimento, checkout, retorno, webhook, plano e impressão no ambiente final. Testes locais usam respostas simuladas e banco em memória.
+Antes de liberar vendas, valide login, domínio HTTPS, InfiniteTag por estabelecimento, checkout, retorno, webhook, plano e impressão no ambiente final. Testes locais usam respostas simuladas e banco em memória.

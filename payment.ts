@@ -74,10 +74,10 @@ export function calculate(
     totalCents,
   };
 }
-async function provider(path: string, payload: object, key: string, send = fetch) {
+async function provider(path: string, payload: object, send = fetch) {
   const r = await send('https://api.checkout.infinitepay.io/' + path, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Api-Key': key },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
     signal: AbortSignal.timeout(10000),
   });
@@ -98,7 +98,7 @@ export function trusted(raw: string) {
   );
   return url.href;
 }
-export async function link(order: any, shop: string, key: string, base: string, send = fetch) {
+export async function link(order: any, shop: string, base: string, send = fetch) {
   const phone = order.customerPhone;
   const data = await provider(
     'links',
@@ -109,21 +109,15 @@ export async function link(order: any, shop: string, key: string, base: string, 
       customer: { name: order.customerName, phone_number: '+' + (phone.length > 11 ? '' : '55') + phone },
       redirect_url: base + '/' + shop + '?checkout=return',
       webhook_url: base + '/api/store/' + shop + '/webhook',
-      options: {
-        single_payment: true,
-        valid_until: new Date(order.expires).toISOString(),
-        require_delivery_address: order.serviceType === 'delivery',
-      },
     },
-    key,
     send,
   );
   return trusted(data.url || data.checkout_url || data.payment_url);
 }
-export async function confirmPayment(o: any, key: string, tx: string, slug: string, send = fetch) {
-  ensure(tx && slug && o.handle && key);
+export async function confirmPayment(o: any, tx: string, slug: string, send = fetch) {
+  ensure(tx && slug && o.handle);
   const payload = { order_nsu: o.id, handle: o.handle, transaction_nsu: tx, slug };
-  const d = await provider('payment_check', payload, key, send);
+  const d = await provider('payment_check', payload, send);
   ensure(
     d.success === true &&
       d.paid === true &&

@@ -124,15 +124,10 @@ export function operate(
       superuser = r === 'super',
       manage = superuser || r === 'owner' || r === 'manager';
     const device = hash(clean(b.device, 100));
-    const keyFor = (handle: string) => {
-      const suffix = id.toUpperCase().replaceAll('-', '_');
-      const credential =
-        process.env['INFINITEPAY_KEY_' + suffix] ||
-        (id === 'principal' ? process.env.INFINITEPAY_API_KEY : '') ||
-        '';
-      const expected = process.env['INFINITEPAY_TAG_' + suffix];
-      return expected && expected !== handle.replace(/^\$/, '') ? '' : credential;
-    };
+    const handle = clean(s.settings.infinitePayHandle).replace(/^\$/, '');
+    const base = process.env.APP_URL?.replace(/\/$/, '') || '';
+    const validTag = (v: string) => /^[\w.-]{1,80}$/.test(v) && /[a-z0-9]/i.test(v);
+    const online = validTag(handle) && /^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(base);
     if (expire(s)) repo.save(id, s);
     const save = () => {
       repo.save(id, s);
@@ -146,12 +141,21 @@ export function operate(
       const o = s.orders.find((x) => x.id === oid);
       ensure(o && !o.counter && (a === 'webhook' || o.device === device));
       if (o.tx === tx && tx) return { paid: !!o.paidAt, success: true };
-      await confirmPayment(o, keyFor(o.handle), tx, slug, send);
+      await confirmPayment(o, tx, slug, send);
       return repo.atomic(() => {
         const fresh = repo.read(id),
           order = fresh.orders.find((x) => x.id === oid);
         if (order.tx === tx) return { paid: !!order.paidAt, success: true };
-        ensure(!order.tx, 'Transação já conciliada');
+        if (order.tx) {
+          // A public link can receive a second payment. Never fulfill the order again.
+          order.extraTransactions ??= [];
+          if (!order.extraTransactions.includes(tx)) {
+            order.extraTransactions.push(tx);
+            order.review = true;
+            repo.save(id, fresh);
+          }
+          return { paid: false, review: true, success: true };
+        }
         repo.db.prepare('INSERT INTO payments VALUES (?,?)').run(tx, oid);
         expire(fresh);
         order.tx = tx;
@@ -184,11 +188,7 @@ export function operate(
       }
       result.settings = {
         ...s.settings,
-        online: Boolean(
-          s.settings.infinitePayHandle &&
-          keyFor(s.settings.infinitePayHandle) &&
-          process.env.APP_URL?.startsWith('https://'),
-        ),
+        online,
       };
       return result;
     }
@@ -229,10 +229,7 @@ export function operate(
     }
     if (a === 'checkout') {
       ensure(
-        s.enabled &&
-          typeof b.attempt === 'string' &&
-          b.attempt.length === 36 &&
-          clean(b.device).length >= 32,
+        s.enabled && typeof b.attempt === 'string' && b.attempt.length === 36 && clean(b.device).length >= 32,
       );
       const result = (o: any) => ({
         orderNsu: o.id,
@@ -243,6 +240,7 @@ export function operate(
       ensure(b.counter === undefined || typeof b.counter === 'boolean');
       const previous = s.orders.find((o) => o.attempt === b.attempt && o.device === device);
       if (previous) {
+        ensure(!previous.paidAt, 'Pedido já pago. Não pague novamente.');
         ensure(previous.status !== 'cancelled', 'Pedido expirado. Inicie outra tentativa.');
         ensure(
           previous.counter || previous.checkoutUrl,
@@ -250,14 +248,8 @@ export function operate(
         );
         return result(previous);
       }
-      const handle = clean(s.settings.infinitePayHandle).replace(/^\$/, '');
       const counter = b.counter === true;
-      const base = process.env.APP_URL?.replace(/\/$/, '') || '';
-      if (!counter)
-        ensure(
-          /^[\w.-]+$/.test(handle) && keyFor(handle) && /^https:\/\/[^/?#]+$/.test(base),
-          'Pagamento online indisponível. Consulte a equipe.',
-        );
+      if (!counter) ensure(online, 'Pagamento online indisponível. Consulte a equipe.');
       const record = calculate(b, s, catalog(s, device).visits);
       ensure(
         !s.orders.some(
@@ -300,7 +292,7 @@ export function operate(
       save();
       if (counter) return result(o);
       await checkpoint();
-      const url = await link(o, id, keyFor(handle), base, send);
+      const url = await link(o, id, base, send);
       const fresh = repo.read(id),
         order = fresh.orders.find((x) => x.id === oid);
       order.checkoutUrl = url;
@@ -314,7 +306,15 @@ export function operate(
         .map((o) =>
           manage
             ? o
-            : { ...o, customerPhone: '', deliveryAddress: '', checkoutUrl: '', device: '', tx: '' },
+            : {
+                ...o,
+                customerPhone: '',
+                deliveryAddress: '',
+                checkoutUrl: '',
+                device: '',
+                tx: '',
+                extraTransactions: undefined,
+              },
         );
     if (a === 'panel') {
       let plan = '';
@@ -393,6 +393,13 @@ export function operate(
     } else if (a === 'settings') {
       ensure(clean(b.value.name) && integer(b.value.deliveryFeeCents));
       if (r === 'manager') b.value.infinitePayHandle = s.settings.infinitePayHandle;
+      else if ('infinitePayHandle' in b.value) {
+        const raw = b.value.infinitePayHandle;
+        ensure(typeof raw === 'string', 'InfiniteTag inválida');
+        const tag = raw.trim().replace(/^\$/, '');
+        ensure(!raw.trim() || validTag(tag), 'Confira a InfiniteTag do restaurante');
+        b.value.infinitePayHandle = tag;
+      }
       delete b.value.online;
       s.settings = { ...s.settings, ...b.value };
     } else if (a === 'items' || a === 'categories') {

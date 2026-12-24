@@ -6,7 +6,6 @@ import { quote, initial } from './src/pricing.ts';
 import { trusted } from './payment.ts';
 import { randomUUID } from 'node:crypto';
 process.env.APP_URL = 'https://test.example';
-process.env.INFINITEPAY_API_KEY = 'fixture';
 process.env.PLATFORM_ADMIN = owner;
 function fixture() {
   const repo = database(':memory:');
@@ -19,10 +18,11 @@ function fixture() {
   const run = operate(repo, async (url, opts) => {
     const b = JSON.parse(String(opts?.body));
     assert.equal(b.handle, 'bar');
+    assert.equal(new Headers(opts?.headers).has('X-Api-Key'), false);
     if (String(url).endsWith('/links')) {
       calls++;
       assert.equal(b.items[0].price, item.priceCents);
-      assert.equal(b.options.require_delivery_address, false);
+      assert.equal(b.options, undefined);
       assert.equal(b.customer.phone_number, '+5511999999999');
       return Response.json({ url: 'https://checkout.infinitepay.io/pay/mock' });
     }
@@ -56,6 +56,7 @@ test('link único, valor, comprador, confirmação concorrente e estoque', async
   await Promise.all(['webhook', 'verify'].map((a) => run('principal', a, body, '')));
   assert.equal(get().stock[item.id].qty, 1);
   assert.equal(get().orders[0].status, 'paid');
+  await assert.rejects(run('principal', 'checkout', b, ''), /já pago/);
   const next = await run('principal', 'checkout', { ...b, attempt: randomUUID() }, '');
   await assert.rejects(run('principal', 'webhook', { ...body, orderNsu: next.orderNsu }, ''));
   await assert.rejects(run('principal', 'checkout', { ...b, attempt: randomUUID() }, ''));
@@ -136,7 +137,7 @@ test('entrega, estoque, despesa e privacidade do painel público', async () => {
   await run('principal', 'expense', { amount: 500, label: 'Gás' }, owner);
   assert.equal((await run('principal', 'panel', {}, owner)).expenses[0].amount, 500);
 });
-test('falha de rede não cria link duplicado e a loja não usa a chave de outra', async () => {
+test('falha de rede não cria link duplicado e loja sem tag não usa a conta de outra', async () => {
   const { repo, b, get } = fixture();
   let count = 0;
   const run = operate(repo, async () => {
@@ -148,6 +149,7 @@ test('falha de rede não cria link duplicado e a loja não usa a chave de outra'
   assert.equal(count, 1);
   const s = get();
   s.orders = [];
+  s.settings.infinitePayHandle = '';
   repo.save('outro', s);
   await assert.rejects(run('outro', 'checkout', b, ''));
   assert.equal(count, 1);
@@ -168,4 +170,63 @@ test('gestão global exige Super Admin e fica fora das lojas', async () => {
   const list = await run('super-admin', 'stores', {}, owner);
   assert.equal(list.find((t: any) => t.slug === 'cafe').enabled, false);
   await assert.rejects(run('super-admin', 'enable', { slug: 'principal', enabled: false }, owner));
+});
+
+test('recebedor por loja, sem chave, com confirmação pela tag original', async () => {
+  const { repo, b, item } = fixture();
+  const email = 'loja@example.com';
+  const s = repo.read('principal');
+  s.owner = email;
+  s.settings.infinitePayHandle = '';
+  repo.save('bistro', s);
+  const run = operate(repo, async (url, opts) => {
+    const body = JSON.parse(String(opts?.body));
+    assert.equal(new Headers(opts?.headers).has('X-Api-Key'), false);
+    assert.equal(body.handle, 'bistro.01');
+    if (String(url).endsWith('/links')) {
+      assert.equal(body.options, undefined);
+      assert.equal(body.webhook_url, 'https://test.example/api/store/bistro/webhook');
+      assert.equal(body.redirect_url, 'https://test.example/bistro?checkout=return');
+      return Response.json({ url: 'https://checkout.infinitepay.io/pay/mock' });
+    }
+    assert.equal(String(url), 'https://api.checkout.infinitepay.io/payment_check');
+    return Response.json({
+      success: true,
+      paid: body.slug !== 'unpaid',
+      amount: item.priceCents,
+      paid_amount: item.priceCents + 10,
+    });
+  });
+  const set = (tag: string, actor = email) =>
+    run('bistro', 'settings', { value: { ...s.settings, infinitePayHandle: tag } }, actor);
+  const online = async () => (await run('bistro', 'catalog', {}, '')).settings.online;
+  assert.equal(await online(), false);
+  await assert.rejects(set('bad tag'));
+  await assert.rejects(set('intruso', 'x@example.com'));
+  await set(' $bistro.01 ');
+  await run('bistro', 'staff', { email: 'manager@example.com', role: 'manager' }, email);
+  await set('intruso', 'manager@example.com');
+  assert.equal(repo.read('bistro').settings.infinitePayHandle, 'bistro.01');
+  assert.equal(await online(), true);
+  const order = await run('bistro', 'checkout', { ...b, handle: 'bar' }, '');
+  await set('outra');
+  const notify = (slug: string, tx = 'venda') =>
+    run(
+      'bistro',
+      'webhook',
+      { order_nsu: order.orderNsu, transaction_nsu: tx, invoice_slug: slug, paid: true },
+      '',
+    );
+  await assert.rejects(notify('unpaid'));
+  assert.equal(repo.read('bistro').orders[0].status, 'pending');
+  assert.equal((await notify('ok')).paid, true);
+  await notify('ok', 'outra-venda');
+  await notify('ok', 'outra-venda');
+  const saved = repo.read('bistro').orders[0];
+  assert.deepEqual(saved.extraTransactions, ['outra-venda']);
+  assert.equal(saved.tx, 'venda');
+  assert.equal(saved.review, true);
+  assert.equal(repo.read('principal').orders.length, 0);
+  await set('');
+  assert.equal(await online(), false);
 });

@@ -156,8 +156,13 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
     if (e) e.preventDefault();
     setSavingSettings(true);
     try {
+      const tag = draftSettings.infinitePayHandle?.trim().replace(/^\$/, '') || '';
+      if (role !== 'manager' && tag !== (settings.infinitePayHandle || '') &&
+        !window.confirm(tag ? 'Confirma que a conta $' + tag + ' deve receber as novas vendas?' : 'Desativar o pagamento online?')) return;
       await saveRestaurantSettings(draftSettings);
       showToast('Configurações salvas e publicadas em tempo real.');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Falha ao salvar configurações');
     } finally {
       setSavingSettings(false);
     }
@@ -1568,7 +1573,7 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
       )}
 
       {/* TAB 6: INFINITEPAY & ORDER HISTORY */}
-      {activeTab==='payments'&&<div className="tools"><label><input type="checkbox" checked={!!draftSettings.payOnDelivery} onChange={e=>setDraftSettings({...draftSettings,payOnDelivery:e.target.checked})}/> Aceitar pagamento na entrega</label><small>{settings.online?'Checkout online configurado':'Checkout online indisponível. Confira a InfiniteTag, a chave da loja e a URL pública HTTPS no servidor.'}</small></div>}
+      {activeTab==='payments'&&<div className="tools"><label><input type="checkbox" checked={!!draftSettings.payOnDelivery} onChange={e=>setDraftSettings({...draftSettings,payOnDelivery:e.target.checked})}/> Aceitar pagamento na entrega</label><small>{settings.online?'Checkout configurado para a InfiniteTag salva':'Pagamento online desativado. Confira a InfiniteTag e salve as alterações.'}</small></div>}
 {activeTab === 'payments' && (
         <div className="space-y-8">
           <form
@@ -1581,21 +1586,25 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-semibold mb-1">
-                  InfiniteTag (Handle InfinitePay sem o $)
+                  InfiniteTag do restaurante
                 </label>
                 <input
                   type="text"
                   maxLength={80}
-                  disabled={role==='manager'} value={draftSettings.infinitePayHandle}
+                  disabled={role==='manager'} value={draftSettings.infinitePayHandle || ''}
                   onChange={(e) =>
                     setDraftSettings({
                       ...draftSettings,
-                      infinitePayHandle: e.target.value.replace(/^\$/, ''),
+                      infinitePayHandle: e.target.value.trim().replace(/^\$/, ''),
                     })
                   }
                   placeholder="Ex.: cantimsavassi"
                   className="w-full px-3.5 py-2.5 text-sm font-mono-num border border-black/15 rounded-lg"
                 />
+                <p className="mt-2 text-xs text-[#5C5E5A]">
+                  Os pagamentos vão direto para a conta dessa tag. Confira a conta na InfinitePay
+                  e habilite o Checkout Integrado. Deixe em branco para desativar pagamentos online.
+                </p>
               </div>
 
               <div>

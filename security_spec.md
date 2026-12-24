@@ -1,4 +1,16 @@
-# Security Specification & Invariants
+# Segurança do Cardápios
+
+## API publicada e Firestore
+
+A identidade federada da Vercel aceita somente o projeto card-pios da equipe configurada no ambiente de produção. A condição do papel `roles/datastore.user` limita o acesso ao banco do Cardápios, mas inclui todas as coleções desse banco. O servidor deve validar a loja, o usuário e a função em cada operação. Não configure uma chave administrativa permanente na Vercel.
+
+Mantenha `cardapios_v1/**` bloqueado para clientes diretos. As regras do SDK cliente não restringem o acesso do servidor via IAM. O Firebase Auth identifica o usuário. A API controla permissões e mantém pagamentos, pedidos e ciclos privados. Confirme que visitantes não conseguem listar lojas ou consultar pedidos administrativos.
+
+A chave da InfinitePay só deve sair do servidor em chamadas ao provedor. A tag identifica o recebedor. Confirme a transação e o valor no servidor antes de liberar o pedido. O redirecionamento do navegador não comprova pagamento. Veja [Operação](OPERACAO.md) e [Migração](FIRESTORE.md).
+
+## Regras das coleções originais
+
+Os casos abaixo descrevem o acesso direto pelo SDK cliente às coleções originais. Não se aplicam ao namespace privado da API.
 
 ## Data Invariants
 1. Only verified administrators (`email_verified == true` matching the provisioned admin email or listed in `/admins/{uid}`) may modify `/restaurantSettings`, `/categories`, `/menuItems`, or read/update/delete `/orders`.

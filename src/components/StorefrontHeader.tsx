@@ -21,6 +21,12 @@ export function StorefrontHeader({
   cartSubtotalCents,
   onOpenCart,
 }: StorefrontHeaderProps) {
+  if (activeView === 'admin')
+    return (
+      <button className="backshop" onClick={() => onChangeView('menu')}>
+        ← Voltar ao cardápio
+      </button>
+    );
   const handleNavAnchor = (sectionId: string) => {
     if (activeView !== 'menu') {
       onChangeView('menu');
@@ -41,7 +47,10 @@ export function StorefrontHeader({
           onClick={() => onChangeView('menu')}
           className="font-display text-xl sm:text-2xl font-semibold tracking-tight text-[#161816] min-w-0 truncate text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] rounded"
         >
-          {settings.logo && <img src={settings.logo} alt="" className="inline-block size-8 object-contain mr-2"/>}{settings.name}
+          {settings.logo && (
+            <img src={settings.logo} alt="" className="inline-block size-8 object-contain mr-2" />
+          )}
+          {settings.name}
         </button>
 
         {/* Zone 2: 4 Single-line Navigation Links */}
@@ -78,13 +87,9 @@ export function StorefrontHeader({
           <button
             type="button"
             onClick={() => onChangeView('admin')}
-            className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors ${
-              activeView === 'admin'
-                ? 'border-[var(--brand-primary)] text-[#161816]'
-                : 'border-transparent hover:text-[#161816]'
-            }`}
+            className="whitespace-nowrap shrink-0 py-1 border-b-2 border-transparent hover:text-[#161816]"
           >
-            Admin & KDS
+            Gerenciar
           </button>
         </nav>
 

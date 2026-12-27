@@ -17,6 +17,11 @@ export interface HoursSchedule {
 }
 
 export interface RestaurantSettings {
+  serviceMode?: 'open' | 'closed' | 'auto';
+  pauseUntil?: number;
+  prepMinutes?: number;
+  setupDone?: boolean;
+  accepting?: boolean;
   logo?: string;
   unavailable?: boolean;
   online?: boolean;
@@ -64,6 +69,8 @@ export interface Category {
 }
 
 export interface MenuItem {
+  sizeGroup?: string;
+  addonIds?: string[];
   sold?: number;
   id: string;
   name: string;

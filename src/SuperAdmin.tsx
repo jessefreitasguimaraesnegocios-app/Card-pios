@@ -27,6 +27,13 @@ type Shop = {
   status: string;
   until?: string;
   cycles: Cycle[];
+  monthlyCents?: number;
+  planName?: string;
+  planLink?: string;
+  trialUntil?: string;
+  bytes: number;
+  features?: string[];
+  pauseOverdue?: boolean;
 };
 const date = (v?: string) => (v ? v.split('-').reverse().join('/') : '—');
 const normalize = (v: string) =>
@@ -110,6 +117,7 @@ function Management({ email }: { email: string }) {
   const [filter, select] = useState('Todos');
   const [query, search] = useState('');
   const [busy, wait] = useState(false);
+  const [slugText, setSlug] = useState('');
   const [modal, show] = useState<Shop | 'new' | null>(null);
   const [formError, warn] = useState('');
   const dialog = useRef<HTMLDialogElement>(null);
@@ -134,6 +142,7 @@ function Management({ email }: { email: string }) {
   function open(value: Shop | 'new') {
     warn('');
     notify('');
+    setSlug('');
     show(value);
   }
   useEffect(() => {
@@ -223,6 +232,43 @@ function Management({ email }: { email: string }) {
           <a href="/principal">Ver cardápio</a>
         </div>
       )}
+      <section
+        style={{ padding: '16px', background: '#163e32', borderRadius: 16, color: 'white', marginBlock: 16 }}
+      >
+        <p>Receita mensal prevista · lojas em dia</p>
+        <strong style={{ fontSize: 28 }}>
+          {formatBRL(
+            shops.reduce((n, x) => n + (x.enabled && x.status === 'Em dia' ? x.monthlyCents || 0 : 0), 0),
+          )}
+        </strong>
+        <p>
+          {shops.filter((s) => s.status === 'Em teste').length} em teste ·{' '}
+          {shops.filter((s) => !s.enabled).length} suspensas
+        </p>
+        <details>
+          <summary>Uso de recursos</summary>
+          <p>
+            {Math.round(shops.reduce((n, s) => n + s.bytes, 0) / 1024)} KB de dados das lojas. Veja o consumo
+            total nos painéis.
+          </p>
+          <a
+            style={{ color: 'white' }}
+            target="_blank"
+            rel="noreferrer"
+            href="https://console.firebase.google.com/project/project-0209e1b9-c563-4680-a18/firestore"
+          >
+            Firebase ↗
+          </a>
+          <a
+            style={{ color: 'white' }}
+            target="_blank"
+            rel="noreferrer"
+            href="https://vercel.com/apps-projects-0baa6883/~/usage"
+          >
+            Vercel ↗
+          </a>
+        </details>
+      </section>
       <div className="numbers">
         {stats.map(([name, count]) => (
           <button key={name} aria-pressed={filter === name} onClick={() => select(name)}>
@@ -243,9 +289,11 @@ function Management({ email }: { email: string }) {
           />
         </label>
         <select aria-label="Filtrar restaurantes" value={filter} onChange={(e) => select(e.target.value)}>
-          {['Todos', 'Ativos', 'Suspensos', 'Em dia', 'Aguardando pagamento', 'Em atraso'].map((f) => (
-            <option key={f}>{f}</option>
-          ))}
+          {['Todos', 'Ativos', 'Suspensos', 'Em teste', 'Em dia', 'Aguardando pagamento', 'Em atraso'].map(
+            (f) => (
+              <option key={f}>{f}</option>
+            ),
+          )}
         </select>
         <button aria-label="Atualizar lista" onClick={load} disabled={busy}>
           <RefreshCw size={17} />
@@ -308,7 +356,82 @@ function Management({ email }: { email: string }) {
           </div>
           {current ? (
             <>
-              <p>{current.owner}</p>
+              <p>
+                {current.owner} · {Math.round(current.bytes / 1024)} KB de dados
+              </p>
+              <details>
+                <summary>Plano e teste grátis · {current.planName || 'Configurar'}</summary>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const f = new FormData(e.currentTarget);
+                    void save('plan', {
+                      slug: current.slug,
+                      name: f.get('plan'),
+                      monthlyCents: Math.round(Number(f.get('price')) * 100),
+                      url: f.get('url'),
+                      trialUntil: f.get('trial'),
+                      features: f.getAll('features'),
+                      pauseOverdue: f.has('pauseOverdue'),
+                    });
+                  }}
+                >
+                  <label>
+                    Plano
+                    <input name="plan" defaultValue={current.planName} />
+                  </label>
+                  <label>
+                    Mensalidade em reais
+                    <input
+                      name="price"
+                      required
+                      min="0"
+                      step=".01"
+                      type="number"
+                      defaultValue={(current.monthlyCents || 0) / 100}
+                    />
+                  </label>
+                  <label>
+                    Teste grátis até
+                    <input name="trial" type="date" defaultValue={current.trialUntil} />
+                  </label>
+                  <label>
+                    Link de assinatura InfinitePay
+                    <input name="url" type="url" defaultValue={current.planLink} />
+                  </label>
+                  {['offers', 'staff'].map((k) => (
+                    <label key={k}>
+                      <input
+                        type="checkbox"
+                        name="features"
+                        value={k}
+                        defaultChecked={!current.features || current.features.includes(k)}
+                      />
+                      {k === 'offers' ? 'Editar promoções' : 'Gerenciar equipe'}
+                    </label>
+                  ))}
+                  {current.slug !== 'principal' && (
+                    <label className="check">
+                      <input name="pauseOverdue" type="checkbox" defaultChecked={current.pauseOverdue} />
+                      Pausar novos pedidos após vencer o teste ou o período pago. A confirmação de uma
+                      renovação válida libera os pedidos se a loja estiver aberta.
+                    </label>
+                  )}
+                  <button disabled={busy} className="primary">
+                    Guardar plano
+                  </button>
+                </form>
+              </details>
+              <button
+                onClick={() =>
+                  navigator.clipboard
+                    .writeText(location.origin + '/' + current.slug + '#admin')
+                    .then(() => warn('Link administrativo copiado.'))
+                    .catch(() => warn('Copie o endereço da loja e acrescente #admin.'))
+                }
+              >
+                Copiar acesso do dono
+              </button>
               <div className="line">
                 <a href={'/' + current.slug}>
                   Abrir cardápio <ArrowUpRight size={16} />
@@ -371,18 +494,34 @@ function Management({ email }: { email: string }) {
             <form onSubmit={submit}>
               <label>
                 Nome do restaurante
-                <input name="name" required maxLength={100} />
+                <input
+                  name="name"
+                  required
+                  maxLength={100}
+                  onChange={(e) =>
+                    setSlug(
+                      normalize(e.target.value)
+                        .replace(/[^a-z0-9]+/g, '-')
+                        .replace(/^-|-$/g, '')
+                        .slice(0, 49),
+                    )
+                  }
+                />
               </label>
               <label>
                 Endereço do cardápio
                 <input
                   name="slug"
+                  value={slugText}
+                  onChange={(e) => setSlug(e.target.value.toLowerCase())}
                   required
                   placeholder="exemplo-bistro"
                   pattern="[a-z0-9][a-z0-9\-]{1,48}"
                   title="Use de 2 a 49 letras minúsculas, números ou hífens."
                 />
-                <small>{location.host}/exemplo-bistro</small>
+                <small>
+                  {location.host}/{slugText || 'exemplo-bistro'}
+                </small>
               </label>
               <label>
                 E-mail Google do proprietário

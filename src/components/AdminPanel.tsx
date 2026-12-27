@@ -1,5 +1,9 @@
-import {api} from '../lib/store'
-import {Dashboard} from './Dashboard'
+import { OwnerNav, Timer, Service } from './Owner';
+import { Wizard } from './Wizard';
+import { Share, PayGuide } from './Share';
+import { Importer, ProductTools, SortGroups } from './ProductTools';
+import { api } from '../lib/store';
+import { Dashboard } from './Dashboard';
 import { useEffect, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
@@ -30,13 +34,8 @@ import {
   RestaurantSettings,
   StationStatus,
 } from '../types/restaurant';
+import { DEFAULT_RESTAURANT_SETTINGS, STUDIO_IMAGE_GALLERY, WHITE_LABEL_PRESETS } from '../data/cantimSeed';
 import {
-  DEFAULT_RESTAURANT_SETTINGS,
-  STUDIO_IMAGE_GALLERY,
-  WHITE_LABEL_PRESETS,
-} from '../data/cantimSeed';
-import {
-
   removeCategory,
   removeMenuItem,
   saveCategory,
@@ -49,7 +48,6 @@ import {
 } from '../lib/firebase';
 import { formatBRL } from '../utils/format';
 
-type AdminTab = 'kds' | 'menu' | 'categories' | 'branding' | 'options' | 'payments';
 type KdsStationFilter = 'all' | 'kitchen' | 'bar';
 
 interface AdminPanelProps {
@@ -80,10 +78,53 @@ export function AdminPanel({
   orders,
   hasFirestoreSeed,
 }: AdminPanelProps) {
-  const [role,setRole]=useState('')
-useEffect(()=>{if(isAdmin)api('access').then(x=>setRole(x.role));else setRole('')},[user,isAdmin])
-const restricted=!role||role==='kitchen'
-const [activeTab, setActiveTab] = useState<AdminTab>('kds');
+  const [role, setRole] = useState('');
+  useEffect(() => {
+    let live = true;
+    setRole('');
+    if (isAdmin)
+      api('access')
+        .then((x) => {
+          if (live) setRole(x.role || 'denied');
+        })
+        .catch(() => {
+          if (live) setRole('denied');
+        });
+    return () => {
+      live = false;
+    };
+  }, [user, isAdmin]);
+  const restricted = !role || role === 'kitchen';
+  const [tab, setTab] = useState('home');
+  const [phase, setPhase] = useState(0);
+  const activeTab = restricted && tab !== 'help' ? 'kds' : tab;
+  function go(t: string) {
+    setTab(t);
+    setPhase(0);
+    window.scrollTo({ top: 0 });
+  }
+  useEffect(() => {
+    if (
+      role &&
+      role !== 'kitchen' &&
+      settings.setupDone === false &&
+      !localStorage.getItem('welcome-' + user?.uid + location.pathname)
+    ) {
+      setTab('setup');
+      localStorage.setItem('welcome-' + user?.uid + location.pathname, '1');
+    }
+  }, [role, user?.uid]);
+  function stage(o: OrderRecord) {
+    return o.status === 'cancelled' || (!o.paidAt && o.paymentProvider === 'infinitepay')
+      ? 0
+      : o.status === 'completed'
+        ? 4
+        : o.status === 'ready'
+          ? 3
+          : o.status === 'preparing'
+            ? 2
+            : 1;
+  }
   const [kdsStation, setKdsStation] = useState<KdsStationFilter>('all');
   const [draftSettings, setDraftSettings] = useState<RestaurantSettings>(settings);
   const [savingSettings, setSavingSettings] = useState(false);
@@ -98,18 +139,21 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [itemName, setItemName] = useState('');
   const [itemDesc, setItemDesc] = useState('');
-  const [itemPriceBRL, setItemPriceBRL] = useState('49.90');
+  const [itemPriceBRL, setItemPriceBRL] = useState('');
   const [itemCategoryId, setItemCategoryId] = useState(categories[0]?.id || 'cat_tira_gostos');
   const [itemKind, setItemKind] = useState<ItemKind>('food');
   const [itemPortion, setItemPortion] = useState('');
   const [itemImageUrl, setItemImageUrl] = useState('');
+  const [family, setFamily] = useState('');
+  const [addons, setAddons] = useState<string[]>([]);
   const [itemFeatured, setItemFeatured] = useState(false);
   const [itemAvailable, setItemAvailable] = useState(true);
 
   // Category Form State
+  const [productQuery, queryProduct] = useState('');
   const [catName, setCatName] = useState('');
   const [catKind, setCatKind] = useState<ItemKind>('food');
-  const [catOrder, setCatOrder] = useState('6');
+  const [catOrder, setCatOrder] = useState('');
   const [newAmenity, setNewAmenity] = useState('');
 
   useEffect(() => {
@@ -145,7 +189,7 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
       showToast(
         onlyMissing
           ? 'Itens e categorias faltantes preenchidos no cardápio.'
-          : 'Todos os 14 itens padrão (comidas e bebidas) do Cantim Savassi foram restaurados.'
+          : 'Todos os 14 itens padrão (comidas e bebidas) do Cantim Savassi foram restaurados.',
       );
     } finally {
       setSeeding(false);
@@ -157,8 +201,16 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
     setSavingSettings(true);
     try {
       const tag = draftSettings.infinitePayHandle?.trim().replace(/^\$/, '') || '';
-      if (role !== 'manager' && tag !== (settings.infinitePayHandle || '') &&
-        !window.confirm(tag ? 'Confirma que a conta $' + tag + ' deve receber as novas vendas?' : 'Desativar o pagamento online?')) return;
+      if (
+        role !== 'manager' &&
+        tag !== (settings.infinitePayHandle || '') &&
+        !window.confirm(
+          tag
+            ? 'Confirma que a conta $' + tag + ' deve receber as novas vendas?'
+            : 'Desativar o pagamento online?',
+        )
+      )
+        return;
       await saveRestaurantSettings(draftSettings);
       showToast('Configurações salvas e publicadas em tempo real.');
     } catch (error) {
@@ -170,32 +222,52 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
 
   const handleSaveMenuItem = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!categories.length) {
+      showToast('Crie uma categoria primeiro.');
+      go('categories');
+      return;
+    }
     if (!itemName.trim()) return;
     const normalizedPrice = Number(itemPriceBRL.replace(',', '.'));
-    const priceCents = Math.max(0, Math.round((Number.isFinite(normalizedPrice) ? normalizedPrice : 0) * 100));
+    const priceCents = Math.max(
+      0,
+      Math.round((Number.isFinite(normalizedPrice) ? normalizedPrice : 0) * 100),
+    );
     const id = editingItemId || `item_${Date.now().toString(36)}`;
+    if (!priceCents) {
+      showToast('Informe um preço acima de zero.');
+      return;
+    }
     const selectedCategory = categories.find((c) => c.id === itemCategoryId);
 
-    await saveMenuItem({
-      id,
-      name: itemName.trim(),
-      description: itemDesc.trim(),
-      priceCents,
-      categoryId: itemCategoryId,
-      kind: selectedCategory?.kind || itemKind,
-      imageUrl: itemImageUrl.trim(),
-      portionInfo: itemPortion.trim(),
-      featured: itemFeatured,
-      available: itemAvailable,
-      order: editingItemId
-        ? items.find((i) => i.id === editingItemId)?.order ?? items.length + 1
-        : items.length + 1,
-    });
-
+    try {
+      await saveMenuItem({
+        id,
+        name: itemName.trim(),
+        sizeGroup: family.trim(),
+        addonIds: addons,
+        description: itemDesc.trim(),
+        priceCents,
+        categoryId: itemCategoryId,
+        kind: selectedCategory?.kind || itemKind,
+        imageUrl: itemImageUrl.trim(),
+        portionInfo: itemPortion.trim(),
+        featured: itemFeatured,
+        available: itemAvailable,
+        order: editingItemId
+          ? (items.find((i) => i.id === editingItemId)?.order ?? items.length + 1)
+          : items.length + 1,
+      });
+    } catch (e) {
+      showToast(String(e));
+      return;
+    }
     setEditingItemId(null);
+    setFamily('');
+    setAddons([]);
     setItemName('');
     setItemDesc('');
-    setItemPriceBRL('49.90');
+    setItemPriceBRL('');
     setItemPortion('');
     setItemImageUrl('');
     setItemFeatured(false);
@@ -205,6 +277,8 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
 
   const startEditItem = (item: MenuItem) => {
     setEditingItemId(item.id);
+    setFamily(item.sizeGroup || '');
+    setAddons(item.addonIds || []);
     setItemName(item.name);
     setItemDesc(item.description);
     setItemPriceBRL((item.priceCents / 100).toFixed(2));
@@ -221,22 +295,23 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
     e.preventDefault();
     if (!catName.trim()) return;
     const id = `cat_${Date.now().toString(36)}`;
-    await saveCategory({
-      id,
-      name: catName.trim(),
-      kind: catKind,
-      order: Number(catOrder) || categories.length + 1,
-      active: true,
-    });
+    try {
+      await saveCategory({
+        id,
+        name: catName.trim(),
+        kind: catKind,
+        order: Number(catOrder) || categories.length + 1,
+        active: true,
+      });
+    } catch (e) {
+      showToast(String(e));
+      return;
+    }
     setCatName('');
-    showToast('Categoria criada.');
+    showToast('Categoria criada. Abra Cardápio para adicionar produtos.');
   };
 
-  const handleStationUpdate = async (
-    order: OrderRecord,
-    station: 'kitchen' | 'bar',
-    next: StationStatus
-  ) => {
+  const handleStationUpdate = async (order: OrderRecord, station: 'kitchen' | 'bar', next: StationStatus) => {
     const autoMsg =
       next === 'ready'
         ? station === 'kitchen'
@@ -246,24 +321,32 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
           ? 'Cozinha iniciou o preparo.'
           : 'Bar preparando as bebidas.';
 
-    if(!await updateOrderWorkflowAdmin(order, {
-      ...(station === 'kitchen' ? { kitchenStatus: next } : { barStatus: next }),
-      customerMessage: messageDrafts[order.id] ?? autoMsg,
-    }))return;
+    if (
+      !(await updateOrderWorkflowAdmin(order, {
+        ...(station === 'kitchen' ? { kitchenStatus: next } : { barStatus: next }),
+        customerMessage: messageDrafts[order.id] ?? autoMsg,
+      }))
+    )
+      return;
     showToast(`Pedido ${order.orderNumber} atualizado.`);
   };
 
   const handleSendCustomerMessage = async (order: OrderRecord, text?: string) => {
     const msg = (text ?? messageDrafts[order.id] ?? '').trim();
     if (!msg) return;
-    if(!await updateOrderWorkflowAdmin(order, { customerMessage: msg }))return;
+    if (!(await updateOrderWorkflowAdmin(order, { customerMessage: msg }))) return;
     setMessageDrafts((prev) => ({ ...prev, [order.id]: msg }));
     showToast(`Mensagem enviada para o cliente do pedido ${order.orderNumber}.`);
   };
 
   const handleOrderStatus = async (order: OrderRecord, status: OrderStatus) => {
-    if(!await updateOrderWorkflowAdmin(order, { status }))return;
-    showToast(`Status do pedido ${order.orderNumber} alterado.`);
+    if (
+      status === 'cancelled' &&
+      !confirm('Cancelar o pedido ' + order.orderNumber + ' e devolver o estoque?')
+    )
+      return;
+    if (!(await updateOrderWorkflowAdmin(order, { status }))) return;
+    showToast(`Pedido ${order.orderNumber} atualizado.`);
   };
 
   if (!authReady) {
@@ -286,22 +369,20 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="font-display text-2xl font-semibold text-[#161816]">
-                Painel Admin, Cozinha & Bar
-              </h1>
-              <p className="text-xs text-[#5C5E5A]">
-                Acesso restrito ao proprietário e equipe autorizada
-              </p>
+              <h1 className="font-display text-2xl font-semibold text-[#161816]">Gerenciar restaurante</h1>
+              <p className="text-xs text-[#5C5E5A]">Acesso restrito ao proprietário e equipe autorizada</p>
             </div>
           </div>
 
           <p className="text-sm text-[#4B4D49] leading-relaxed">
-            Entre com a conta Google administrativa para editar preços, fotos, categorias, cores white-label, horários, Espaço Kids, música ao vivo e operar a fila da Cozinha e do Bar.
+            Entre com a conta Google cadastrada para sua loja. Você poderá acompanhar os pedidos e acessar as
+            ferramentas da sua função.
           </p>
 
           {user && !isAdmin && (
             <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900">
-              Você está conectado como <strong>{user.email}</strong>, que não possui permissão de administrador neste restaurante.
+              Você está conectado como <strong>{user.email}</strong>, que não possui permissão de
+              administrador neste restaurante.
             </div>
           )}
 
@@ -330,93 +411,112 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
     );
   }
 
+  if (role === 'denied')
+    return (
+      <button className="p-6" onClick={() => location.reload()}>
+        Não foi possível conferir o acesso. Tentar novamente
+      </button>
+    );
+  if (!role) return <p className="p-6">Conferindo acesso da equipe…</p>;
   const activeKdsOrders = orders.filter(
-    (o) => (o.paymentProvider!=='infinitepay'||o.status!=='pending')&&o.status !== 'completed' && o.status !== 'cancelled'
+    (o) =>
+      (o.paymentProvider !== 'infinitepay' || o.status !== 'pending') &&
+      o.status !== 'completed' &&
+      o.status !== 'cancelled',
   );
 
   const filteredKdsOrders = activeKdsOrders.filter((order) => {
+    if (phase && stage(order) !== phase) return false;
     if (kdsStation === 'kitchen') return order.kitchenStatus !== 'not_applicable';
     if (kdsStation === 'bar') return order.barStatus !== 'not_applicable';
     return true;
   });
 
   return (
-    <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-10">
-      {role==='super'&&<a className="inline-flex text-sm font-semibold underline underline-offset-4" href="/super-admin">Abrir Super Admin ↗</a>}
-      <Dashboard orders={orders} items={items} settings={settings}/>
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 mb-6 border-b border-black/[0.08]">
-        <div>
-          <p className="text-xs text-[#5C5E5A] mb-1">
-            Conectado como {user.email}
-          </p>
-          <h1 className="font-display text-3xl font-semibold text-[#161816]">
-            {restricted?'Cozinha e bar':'Gestão do restaurante'}
-          </h1>
+    <section className="owner">
+      <OwnerNav tab={activeTab} go={go} role={role} count={activeKdsOrders.length} settings={settings} />
+      {feedback && (
+        <div className="onotice" role="status">
+          {feedback}
         </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          {!restricted&&!hasFirestoreSeed && (
-            <button
-              type="button"
-              disabled={seeding}
-              onClick={() => handleSeed(true)}
-              className="btn-tactile px-4 py-2.5 rounded-lg text-xs font-semibold text-white"
-              style={{ backgroundColor: settings.accentColor }}
-            >
-              {seeding ? 'Preenchendo...' : 'Preencher Cardápio Completo no Banco'}
+      )}
+      {activeTab === 'setup' && (
+        <Wizard
+          canPay={role !== 'manager'}
+          user={user.uid}
+          settings={settings}
+          items={items.length}
+          go={go}
+        />
+      )}
+      {activeTab === 'service' && <Service settings={settings} go={go} />}
+      {['tables', 'share'].includes(activeTab) && (
+        <Share key={activeTab} s={settings} tables={activeTab === 'tables'} />
+      )}
+      {activeTab === 'payments' && <PayGuide settings={settings} />}
+      {activeTab === 'delivery' && (
+        <section className="ocard">
+          <h2>Entrega em domicílio</h2>
+          <p>Configure a taxa e as formas de pagamento na seção Recebimentos.</p>
+          <button className="obtn" onClick={() => go('payments')}>
+            Configurar entregas
+          </button>
+          {orders
+            .filter(
+              (o) =>
+                o.serviceType === 'delivery' &&
+                o.status !== 'cancelled' &&
+                (o.paidAt || o.paymentProvider === 'counter'),
+            )
+            .map((o) => (
+              <div key={o.id}>
+                <strong>
+                  {o.orderNumber} · {o.customerName}
+                </strong>
+                <p>
+                  {o.deliveryAddress} ·{' '}
+                  {o.status === 'completed' ? 'Entregue' : o.status === 'ready' ? 'Pronto' : 'Em aberto'}
+                </p>
+                <button onClick={() => go('kds')}>Ver pedidos</button>
+              </div>
+            ))}
+        </section>
+      )}
+      {activeTab === 'menu' && (
+        <>
+          <Importer go={go} />
+          {!categories.length && (
+            <button className="otip" onClick={() => go('categories')}>
+              Primeiro, crie uma categoria →
             </button>
           )}
-          <button
-            type="button"
-            onClick={signOutAdmin}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-black/15 bg-white text-xs font-semibold text-[#161816] hover:bg-black/5"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            <span>Sair</span>
-          </button>
+        </>
+      )}
+      {activeTab === 'categories' && <SortGroups categories={categories} />}
+      <Dashboard tab={activeTab} go={go} orders={orders} items={items} settings={settings} />
+      {activeTab === 'kds' && (
+        <div className="ophases">
+          {['Todos', 'Novos', 'Em preparo', 'Prontos', 'Finalizados'].map((label, i) => (
+            <button key={label} aria-pressed={phase === i} onClick={() => setPhase(i)}>
+              {label} <b>{i ? orders.filter((o) => stage(o) === i).length : activeKdsOrders.length}</b>
+            </button>
+          ))}
         </div>
-      </div>
-
-      {feedback && (
-        <div className="mb-6 p-3.5 rounded-lg bg-[#16382C] text-white text-sm font-medium flex items-center gap-2">
-          <Check className="w-4 h-4 shrink-0" />
-          <span>{feedback}</span>
+      )}
+      {activeTab === 'kds' && phase === 4 && (
+        <div className="ocard">
+          {orders
+            .filter((o) => o.status === 'completed')
+            .map((o) => (
+              <p key={o.id}>
+                {o.orderNumber} · {o.customerName} · {formatBRL(o.totalCents)}
+              </p>
+            ))}
+          {!orders.some((o) => o.status === 'completed') && <p>Nenhum pedido finalizado.</p>}
         </div>
       )}
 
-      {/* Navigation Tabs */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-4 mb-8 border-b border-black/[0.08]">
-        {[
-          { id: 'kds', label: `Cozinha & Bar (${activeKdsOrders.length})`, icon: ChefHat },
-          { id: 'menu', label: `Cardápio (${items.length})`, icon: UtensilsCrossed },
-          { id: 'categories', label: `Categorias (${categories.length})`, icon: Plus },
-          { id: 'branding', label: 'White-Label & Cores', icon: Palette },
-          { id: 'options', label: 'Horários & Opcionais', icon: Clock },
-          { id: 'payments', label: 'InfinitePay & Caixa', icon: CreditCard },
-        ].filter(tab=>!restricted||tab.id==='kds').map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id as AdminTab)}
-              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 border transition-colors ${
-                isActive
-                  ? 'text-white border-transparent'
-                  : 'bg-white text-[#4B4D49] border-black/10 hover:border-black/25'
-              }`}
-              style={isActive ? { backgroundColor: settings.primaryColor } : undefined}
-            >
-              <Icon className="w-3.5 h-3.5" />
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* TAB 1: COZINHA & BAR (KDS) */}
-      {activeTab === 'kds' && (
+      {activeTab === 'kds' && phase !== 4 && (
         <div className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="inline-flex items-center p-1 bg-black/[0.05] rounded-lg">
@@ -427,7 +527,7 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
                   kdsStation === 'all' ? 'bg-white text-[#161816] shadow-sm' : 'text-[#5C5E5A]'
                 }`}
               >
-                Todas as Estações
+                Tudo
               </button>
               <button
                 type="button"
@@ -437,7 +537,7 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
                 }`}
               >
                 <ChefHat className="w-3.5 h-3.5" />
-                <span>Cozinha (Comidas)</span>
+                <span>Cozinha</span>
               </button>
               <button
                 type="button"
@@ -447,20 +547,16 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
                 }`}
               >
                 <Wine className="w-3.5 h-3.5" />
-                <span>Bar (Bebidas)</span>
+                <span>Bar</span>
               </button>
             </div>
 
-            <p className="text-xs text-[#5C5E5A]">
-              Atualizações refletem instantaneamente no Painel TV e na barra do cliente.
-            </p>
+            <p className="text-xs text-[#5C5E5A]">O painel dos clientes é atualizado automaticamente.</p>
           </div>
 
           {filteredKdsOrders.length === 0 ? (
             <div className="bg-white border border-black/10 rounded-xl p-12 text-center">
-              <p className="font-display text-xl text-[#161816] mb-1">
-                Fila livre nesta estação
-              </p>
+              <p className="font-display text-xl text-[#161816] mb-1">Fila livre nesta estação</p>
               <p className="text-sm text-[#5C5E5A]">
                 Novos pedidos realizados pelo cardápio aparecerão aqui automaticamente.
               </p>
@@ -474,7 +570,7 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
                 const cleanPhone = order.customerPhone.replace(/\D/g, '');
                 const whatsappHref = cleanPhone
                   ? `https://wa.me/${cleanPhone.startsWith('55') ? cleanPhone : `55${cleanPhone}`}?text=${encodeURIComponent(
-                      `Olá ${order.customerName}! Sobre seu pedido ${order.orderNumber} no ${settings.name}: ${draftMsg || 'Seu pedido está sendo preparado.'}`
+                      `Olá ${order.customerName}! Sobre seu pedido ${order.orderNumber} no ${settings.name}: ${draftMsg || 'Seu pedido está sendo preparado.'}`,
                     )}`
                   : '';
 
@@ -484,15 +580,14 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
                     className="bg-white border border-black/12 rounded-xl p-6 flex flex-col justify-between space-y-5"
                   >
                     <div>
+                      <Timer order={order} minutes={settings.prepMinutes || 30} />
                       <div className="flex items-start justify-between gap-4 pb-4 border-b border-black/[0.07]">
                         <div>
                           <div className="flex items-baseline gap-2.5">
                             <span className="font-mono-num text-2xl font-bold text-[#161816]">
                               {order.orderNumber}
                             </span>
-                            <span className="text-sm font-semibold text-[#161816]">
-                              {order.customerName}
-                            </span>
+                            <span className="text-sm font-semibold text-[#161816]">{order.customerName}</span>
                           </div>
                           <p className="text-xs text-[#5C5E5A] mt-1">
                             {order.serviceType === 'table'
@@ -516,7 +611,14 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
                             <div className="flex items-center justify-between gap-2 mb-2.5">
                               <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#161816]">
                                 <ChefHat className="w-4 h-4" />
-                                <span>Estação Cozinha · {order.kitchenStatus === 'ready' ? 'Pronto' : order.kitchenStatus === 'preparing' ? 'Em preparo' : 'Na fila'}</span>
+                                <span>
+                                  Estação Cozinha ·{' '}
+                                  {order.kitchenStatus === 'ready'
+                                    ? 'Pronto'
+                                    : order.kitchenStatus === 'preparing'
+                                      ? 'Em preparo'
+                                      : 'Na fila'}
+                                </span>
                               </span>
 
                               <div className="flex items-center gap-1.5">
@@ -571,7 +673,14 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
                             <div className="flex items-center justify-between gap-2 mb-2.5">
                               <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#161816]">
                                 <Wine className="w-4 h-4" />
-                                <span>Estação Bar · {order.barStatus === 'ready' ? 'Pronto' : order.barStatus === 'preparing' ? 'Em preparo' : 'Na fila'}</span>
+                                <span>
+                                  Estação Bar ·{' '}
+                                  {order.barStatus === 'ready'
+                                    ? 'Pronto'
+                                    : order.barStatus === 'preparing'
+                                      ? 'Em preparo'
+                                      : 'Na fila'}
+                                </span>
                               </span>
 
                               <div className="flex items-center gap-1.5">
@@ -688,10 +797,21 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
 
                         <button
                           type="button"
-                          onClick={() => handleOrderStatus(order, 'completed')}
+                          disabled={!order.paidAt && restricted}
+                          onClick={() =>
+                            order.paidAt
+                              ? handleOrderStatus(order, 'completed')
+                              : confirm(
+                                  'Você já recebeu ' + formatBRL(order.totalCents) + ' neste pedido?',
+                                ) && handleOrderStatus(order, 'paid')
+                          }
                           className="px-3.5 py-2 rounded-lg border border-black/15 text-xs font-semibold text-[#161816] hover:bg-black/5"
                         >
-                          Concluir / Entregue
+                          {order.paidAt
+                            ? 'Concluir entrega'
+                            : restricted
+                              ? 'Aguardando caixa'
+                              : 'Registrar recebimento'}
                         </button>
                       </div>
                     </div>
@@ -772,7 +892,7 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold mb-1">Destino KDS</label>
+                <label className="block text-xs font-semibold mb-1">Quem prepara</label>
                 <select
                   value={itemKind}
                   onChange={(e) => setItemKind(e.target.value as ItemKind)}
@@ -796,16 +916,55 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
               />
             </div>
 
+            <details className="ocard">
+              <summary>Tamanhos e complementos</summary>
+              <label>
+                Grupo de tamanhos
+                <input
+                  placeholder="Ex. Pizza de queijo"
+                  value={family}
+                  maxLength={60}
+                  onChange={(e) => setFamily(e.target.value)}
+                />
+              </label>
+              <p>
+                Use o mesmo grupo em cada tamanho. Dê nomes distintos, como Pizza pequena e Pizza grande, e
+                informe a porção e o preço de cada uma.
+              </p>
+              <p>Selecione os complementos. Deixe sem seleção para oferecer todos os outros produtos.</p>
+              {items
+                .filter((i) => i.id !== editingItemId)
+                .map((i) => (
+                  <label key={i.id} className="py-2">
+                    <input
+                      type="checkbox"
+                      checked={addons.includes(i.id)}
+                      onChange={(e) =>
+                        setAddons(e.target.checked ? [...addons, i.id] : addons.filter((x) => x !== i.id))
+                      }
+                    />{' '}
+                    {i.name}
+                  </label>
+                ))}
+            </details>
+            <ProductTools
+              name={itemName}
+              desc={itemDesc}
+              portion={itemPortion}
+              image={itemImageUrl}
+              setDesc={setItemDesc}
+              setImage={setItemImageUrl}
+            />
             <div>
               <label className="block text-xs font-semibold mb-1">
-                Foto (URL https:// ou selecione da galeria abaixo)
+                Ou use o link de uma foto ou a galeria abaixo
               </label>
               <input
                 type="text"
                 maxLength={600}
-                value={itemImageUrl}
+                value={itemImageUrl.startsWith('data:') ? '' : itemImageUrl}
                 onChange={(e) => setItemImageUrl(e.target.value)}
-                placeholder="https://... ou /src/assets/images/..."
+                placeholder="Cole o endereço da foto"
                 className="w-full px-3.5 py-2.5 text-sm border border-black/15 rounded-lg mb-2"
               />
               <div className="flex flex-wrap gap-1.5">
@@ -854,6 +1013,8 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
                   type="button"
                   onClick={() => {
                     setEditingItemId(null);
+                    setFamily('');
+                    setAddons([]);
                     setItemName('');
                     setItemDesc('');
                     setItemImageUrl('');
@@ -869,9 +1030,7 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
           <div className="lg:col-span-7 space-y-3">
             <div className="bg-white border border-black/10 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="text-sm font-semibold text-[#161816]">
-                  Itens no Cardápio ({items.length})
-                </p>
+                <p className="text-sm font-semibold text-[#161816]">Itens no Cardápio ({items.length})</p>
                 <p className="text-xs text-[#5C5E5A]">
                   {items.filter((i) => i.kind === 'food').length} comidas ·{' '}
                   {items.filter((i) => i.kind === 'drink').length} bebidas
@@ -898,67 +1057,90 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
               </div>
             </div>
 
-            {items.map((item) => (
-              <div
-                key={item.id}
-                className="bg-white border border-black/10 rounded-xl p-4 flex items-center justify-between gap-4"
-              >
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-16 h-12 rounded-lg bg-[#ECEAE2] overflow-hidden shrink-0">
-                    {item.imageUrl ? (
-                      <img
-                        src={item.imageUrl}
-                        alt={item.name}
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-xs text-[#5C5E5A]">
-                        {item.kind === 'drink' ? 'Bar' : 'Prato'}
-                      </div>
-                    )}
+            <input
+              className="border rounded-lg p-3 w-full"
+              type="search"
+              aria-label="Buscar produto"
+              placeholder="Buscar produto"
+              value={productQuery}
+              onChange={(e) => queryProduct(e.target.value)}
+            />
+            {items
+              .filter((item) => item.name.toLowerCase().includes(productQuery.trim().toLowerCase()))
+              .map((item) => (
+                <div
+                  key={item.id}
+                  className="bg-white border border-black/10 rounded-xl p-4 flex items-center justify-between gap-4"
+                >
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="w-16 h-12 rounded-lg bg-[#ECEAE2] overflow-hidden shrink-0">
+                      {item.imageUrl ? (
+                        <img
+                          src={item.imageUrl}
+                          alt={item.name}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-xs text-[#5C5E5A]">
+                          {item.kind === 'drink' ? 'Bar' : 'Prato'}
+                        </div>
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-[#161816] truncate">{item.name}</p>
+                      <p className="text-xs text-[#5C5E5A] font-mono-num">
+                        {formatBRL(item.priceCents)} · {item.kind === 'drink' ? 'Bar' : 'Cozinha'} ·{' '}
+                        {item.available ? 'Disponível' : 'Esgotado'}
+                      </p>
+                    </div>
                   </div>
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-[#161816] truncate">{item.name}</p>
-                    <p className="text-xs text-[#5C5E5A] font-mono-num">
-                      {formatBRL(item.priceCents)} · {item.kind === 'drink' ? 'Bar' : 'Cozinha'} ·{' '}
-                      {item.available ? 'Disponível' : 'Esgotado'}
-                    </p>
-                  </div>
-                </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      saveMenuItem({ ...item, available: !item.available }).then(() =>
-                        showToast('Disponibilidade atualizada.')
-                      )
-                    }
-                    className="px-3 py-1.5 rounded-lg border border-black/15 text-xs font-semibold hover:bg-black/5"
-                  >
-                    {item.available ? 'Pausar' : 'Ativar'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => startEditItem(item)}
-                    className="px-3 py-1.5 rounded-lg border border-black/15 text-xs font-semibold hover:bg-black/5"
-                  >
-                    Editar
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      removeMenuItem(item.id).then(() => showToast('Item removido.'))
-                    }
-                    className="p-2 rounded-lg text-red-700 hover:bg-red-50"
-                    aria-label={`Remover ${item.name}`}
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        saveMenuItem({ ...item, available: !item.available })
+                          .then(() => showToast('Disponibilidade atualizada.'))
+                          .catch((e) => showToast(String(e)))
+                      }
+                      className="px-3 py-1.5 rounded-lg border border-black/15 text-xs font-semibold hover:bg-black/5"
+                    >
+                      {item.available ? 'Pausar' : 'Ativar'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        startEditItem(item);
+                        setEditingItemId(null);
+                        setItemName(item.name + ' (cópia)');
+                      }}
+                    >
+                      Duplicar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => startEditItem(item)}
+                      className="px-3 py-1.5 rounded-lg border border-black/15 text-xs font-semibold hover:bg-black/5"
+                    >
+                      Editar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        confirm('Remover ' + item.name + ' do cardápio?') &&
+                        removeMenuItem(item.id)
+                          .then(() => showToast('Item removido.'))
+                          .catch((e) => showToast(String(e)))
+                      }
+                      className="p-2 rounded-lg text-red-700 hover:bg-red-50"
+                      aria-label={`Remover ${item.name}`}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
           </div>
         </div>
       )}
@@ -1023,8 +1205,7 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
                 <div>
                   <p className="text-sm font-semibold text-[#161816]">{cat.name}</p>
                   <p className="text-xs text-[#5C5E5A]">
-                    {cat.kind === 'drink' ? 'Bebidas (Bar)' : 'Comidas (Cozinha)'} · Ordem{' '}
-                    {cat.order}
+                    {cat.kind === 'drink' ? 'Bebidas (Bar)' : 'Comidas (Cozinha)'} · Ordem {cat.order}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -1032,7 +1213,7 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
                     type="button"
                     onClick={() =>
                       saveCategory({ ...cat, active: !cat.active }).then(() =>
-                        showToast('Categoria atualizada.')
+                        showToast('Categoria atualizada.'),
                       )
                     }
                     className="px-3 py-1.5 rounded-lg border border-black/15 text-xs font-semibold"
@@ -1042,7 +1223,10 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
                   <button
                     type="button"
                     onClick={() =>
-                      removeCategory(cat.id).then(() => showToast('Categoria excluída.'))
+                      confirm('Excluir a categoria ' + cat.name + '?') &&
+                      removeCategory(cat.id)
+                        .then(() => showToast('Categoria excluída.'))
+                        .catch((e) => showToast(String(e)))
                     }
                     className="p-2 rounded-lg text-red-700 hover:bg-red-50"
                     aria-label={`Excluir ${cat.name}`}
@@ -1057,15 +1241,24 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
       )}
 
       {/* TAB 4: WHITE-LABEL BRANDING & COLORS */}
-      {activeTab==='branding'&&<label className='tools'>Logo da loja<input type='url' value={draftSettings.logo||''} onChange={e=>setDraftSettings({...draftSettings,logo:e.target.value})}/></label>}{activeTab === 'branding' && (
+      {activeTab === 'branding' && (
+        <label className="tools">
+          Logo da loja
+          <input
+            type="text"
+            value={draftSettings.logo?.startsWith('data:') ? '' : draftSettings.logo || ''}
+            onChange={(e) => setDraftSettings({ ...draftSettings, logo: e.target.value })}
+          />
+        </label>
+      )}
+      {activeTab === 'branding' && (
         <form onSubmit={handleSaveSettings} className="space-y-8">
           {/* 1-Click White-Label Presets */}
           <div className="bg-white border border-black/10 rounded-xl p-6">
-            <h2 className="font-display text-xl font-semibold text-[#161816] mb-1">
-              Modelos Prontos (White-Label para Revenda)
-            </h2>
+            <h2 className="font-display text-xl font-semibold text-[#161816] mb-1">Estilos de loja</h2>
             <p className="text-xs text-[#5C5E5A] mb-4">
-              Clique em um perfil para aplicar instantaneamente nome, endereço e paleta de cores para demonstração a novos restaurantes.
+              Clique em um perfil para aplicar instantaneamente nome, endereço e paleta de cores para
+              demonstração a novos restaurantes.
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {WHITE_LABEL_PRESETS.map((preset) => (
@@ -1123,9 +1316,7 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
                 type="text"
                 maxLength={80}
                 value={draftSettings.neighborhood}
-                onChange={(e) =>
-                  setDraftSettings({ ...draftSettings, neighborhood: e.target.value })
-                }
+                onChange={(e) => setDraftSettings({ ...draftSettings, neighborhood: e.target.value })}
                 className="w-full px-3.5 py-2.5 text-sm border border-black/15 rounded-lg"
               />
             </div>
@@ -1169,9 +1360,7 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
                   type="text"
                   maxLength={60}
                   value={draftSettings.instagram}
-                  onChange={(e) =>
-                    setDraftSettings({ ...draftSettings, instagram: e.target.value })
-                  }
+                  onChange={(e) => setDraftSettings({ ...draftSettings, instagram: e.target.value })}
                   className="w-full px-3.5 py-2.5 text-sm border border-black/15 rounded-lg"
                 />
               </div>
@@ -1183,9 +1372,7 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
                 type="text"
                 maxLength={600}
                 value={draftSettings.heroImageUrl}
-                onChange={(e) =>
-                  setDraftSettings({ ...draftSettings, heroImageUrl: e.target.value })
-                }
+                onChange={(e) => setDraftSettings({ ...draftSettings, heroImageUrl: e.target.value })}
                 className="w-full px-3.5 py-2.5 text-sm border border-black/15 rounded-lg"
               />
             </div>
@@ -1197,9 +1384,7 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
                   <input
                     type="color"
                     value={draftSettings.primaryColor}
-                    onChange={(e) =>
-                      setDraftSettings({ ...draftSettings, primaryColor: e.target.value })
-                    }
+                    onChange={(e) => setDraftSettings({ ...draftSettings, primaryColor: e.target.value })}
                     className="w-11 h-10 rounded cursor-pointer border border-black/15"
                   />
                   <span className="font-mono-num text-xs">{draftSettings.primaryColor}</span>
@@ -1211,9 +1396,7 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
                   <input
                     type="color"
                     value={draftSettings.accentColor}
-                    onChange={(e) =>
-                      setDraftSettings({ ...draftSettings, accentColor: e.target.value })
-                    }
+                    onChange={(e) => setDraftSettings({ ...draftSettings, accentColor: e.target.value })}
                     className="w-11 h-10 rounded cursor-pointer border border-black/15"
                   />
                   <span className="font-mono-num text-xs">{draftSettings.accentColor}</span>
@@ -1225,9 +1408,7 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
                   <input
                     type="color"
                     value={draftSettings.bgColor}
-                    onChange={(e) =>
-                      setDraftSettings({ ...draftSettings, bgColor: e.target.value })
-                    }
+                    onChange={(e) => setDraftSettings({ ...draftSettings, bgColor: e.target.value })}
                     className="w-11 h-10 rounded cursor-pointer border border-black/15"
                   />
                   <span className="font-mono-num text-xs">{draftSettings.bgColor}</span>
@@ -1295,9 +1476,7 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
                 <input
                   type="checkbox"
                   checked={draftSettings.showHours}
-                  onChange={(e) =>
-                    setDraftSettings({ ...draftSettings, showHours: e.target.checked })
-                  }
+                  onChange={(e) => setDraftSettings({ ...draftSettings, showHours: e.target.checked })}
                 />
                 <span>Exibir no site</span>
               </label>
@@ -1337,14 +1516,14 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
             </div>
 
             <div>
-              <label className="block text-xs font-semibold mb-1">Resumo / Observação de Almoço e Noite</label>
+              <label className="block text-xs font-semibold mb-1">
+                Resumo / Observação de Almoço e Noite
+              </label>
               <input
                 type="text"
                 maxLength={160}
                 value={draftSettings.hoursSummary}
-                onChange={(e) =>
-                  setDraftSettings({ ...draftSettings, hoursSummary: e.target.value })
-                }
+                onChange={(e) => setDraftSettings({ ...draftSettings, hoursSummary: e.target.value })}
                 className="w-full px-3.5 py-2.5 text-sm border border-black/15 rounded-lg"
               />
             </div>
@@ -1361,9 +1540,7 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
                 <input
                   type="checkbox"
                   checked={draftSettings.showKidsSpace}
-                  onChange={(e) =>
-                    setDraftSettings({ ...draftSettings, showKidsSpace: e.target.checked })
-                  }
+                  onChange={(e) => setDraftSettings({ ...draftSettings, showKidsSpace: e.target.checked })}
                 />
                 <span>Exibir no site</span>
               </label>
@@ -1376,9 +1553,7 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
                   type="text"
                   maxLength={80}
                   value={draftSettings.kidsSpaceTitle}
-                  onChange={(e) =>
-                    setDraftSettings({ ...draftSettings, kidsSpaceTitle: e.target.value })
-                  }
+                  onChange={(e) => setDraftSettings({ ...draftSettings, kidsSpaceTitle: e.target.value })}
                   className="w-full px-3.5 py-2.5 text-sm border border-black/15 rounded-lg"
                 />
               </div>
@@ -1388,9 +1563,7 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
                   type="text"
                   maxLength={100}
                   value={draftSettings.kidsSpaceHours}
-                  onChange={(e) =>
-                    setDraftSettings({ ...draftSettings, kidsSpaceHours: e.target.value })
-                  }
+                  onChange={(e) => setDraftSettings({ ...draftSettings, kidsSpaceHours: e.target.value })}
                   className="w-full px-3.5 py-2.5 text-sm border border-black/15 rounded-lg"
                 />
               </div>
@@ -1400,9 +1573,7 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
                   type="text"
                   maxLength={80}
                   value={draftSettings.kidsSpaceFee}
-                  onChange={(e) =>
-                    setDraftSettings({ ...draftSettings, kidsSpaceFee: e.target.value })
-                  }
+                  onChange={(e) => setDraftSettings({ ...draftSettings, kidsSpaceFee: e.target.value })}
                   className="w-full px-3.5 py-2.5 text-sm border border-black/15 rounded-lg"
                 />
               </div>
@@ -1426,17 +1597,13 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <Music className="w-5 h-5" style={{ color: settings.primaryColor }} />
-                <h2 className="font-display text-xl font-semibold">
-                  Cantor / Música ao Vivo (Opcional)
-                </h2>
+                <h2 className="font-display text-xl font-semibold">Cantor / Música ao Vivo (Opcional)</h2>
               </div>
               <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
                 <input
                   type="checkbox"
                   checked={draftSettings.showLiveMusic}
-                  onChange={(e) =>
-                    setDraftSettings({ ...draftSettings, showLiveMusic: e.target.checked })
-                  }
+                  onChange={(e) => setDraftSettings({ ...draftSettings, showLiveMusic: e.target.checked })}
                 />
                 <span>Exibir no site</span>
               </label>
@@ -1449,9 +1616,7 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
                   type="text"
                   maxLength={80}
                   value={draftSettings.liveMusicTitle}
-                  onChange={(e) =>
-                    setDraftSettings({ ...draftSettings, liveMusicTitle: e.target.value })
-                  }
+                  onChange={(e) => setDraftSettings({ ...draftSettings, liveMusicTitle: e.target.value })}
                   className="w-full px-3.5 py-2.5 text-sm border border-black/15 rounded-lg"
                 />
               </div>
@@ -1461,9 +1626,7 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
                   type="text"
                   maxLength={120}
                   value={draftSettings.liveMusicArtist}
-                  onChange={(e) =>
-                    setDraftSettings({ ...draftSettings, liveMusicArtist: e.target.value })
-                  }
+                  onChange={(e) => setDraftSettings({ ...draftSettings, liveMusicArtist: e.target.value })}
                   className="w-full px-3.5 py-2.5 text-sm border border-black/15 rounded-lg"
                 />
               </div>
@@ -1473,9 +1636,7 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
                   type="text"
                   maxLength={120}
                   value={draftSettings.liveMusicSchedule}
-                  onChange={(e) =>
-                    setDraftSettings({ ...draftSettings, liveMusicSchedule: e.target.value })
-                  }
+                  onChange={(e) => setDraftSettings({ ...draftSettings, liveMusicSchedule: e.target.value })}
                   className="w-full px-3.5 py-2.5 text-sm border border-black/15 rounded-lg"
                 />
               </div>
@@ -1485,9 +1646,7 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
                   type="text"
                   maxLength={80}
                   value={draftSettings.liveMusicCover}
-                  onChange={(e) =>
-                    setDraftSettings({ ...draftSettings, liveMusicCover: e.target.value })
-                  }
+                  onChange={(e) => setDraftSettings({ ...draftSettings, liveMusicCover: e.target.value })}
                   className="w-full px-3.5 py-2.5 text-sm border border-black/15 rounded-lg"
                 />
               </div>
@@ -1502,9 +1661,7 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
                 <input
                   type="checkbox"
                   checked={draftSettings.showAmenities}
-                  onChange={(e) =>
-                    setDraftSettings({ ...draftSettings, showAmenities: e.target.checked })
-                  }
+                  onChange={(e) => setDraftSettings({ ...draftSettings, showAmenities: e.target.checked })}
                 />
                 <span>Exibir no site</span>
               </label>
@@ -1573,8 +1730,24 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
       )}
 
       {/* TAB 6: INFINITEPAY & ORDER HISTORY */}
-      {activeTab==='payments'&&<div className="tools"><label><input type="checkbox" checked={!!draftSettings.payOnDelivery} onChange={e=>setDraftSettings({...draftSettings,payOnDelivery:e.target.checked})}/> Aceitar pagamento na entrega</label><small>{settings.online?'Checkout configurado para a InfiniteTag salva':'Pagamento online desativado. Confira a InfiniteTag e salve as alterações.'}</small></div>}
-{activeTab === 'payments' && (
+      {activeTab === 'payments' && (
+        <div className="tools">
+          <label>
+            <input
+              type="checkbox"
+              checked={!!draftSettings.payOnDelivery}
+              onChange={(e) => setDraftSettings({ ...draftSettings, payOnDelivery: e.target.checked })}
+            />{' '}
+            Aceitar pagamento na entrega
+          </label>
+          <small>
+            {settings.online
+              ? 'Checkout configurado para a InfiniteTag salva'
+              : 'Pagamento online desativado. Confira a InfiniteTag e salve as alterações.'}
+          </small>
+        </div>
+      )}
+      {activeTab === 'payments' && (
         <div className="space-y-8">
           <form
             onSubmit={handleSaveSettings}
@@ -1585,13 +1758,12 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold mb-1">
-                  InfiniteTag do restaurante
-                </label>
+                <label className="block text-xs font-semibold mb-1">InfiniteTag do restaurante</label>
                 <input
                   type="text"
                   maxLength={80}
-                  disabled={role==='manager'} value={draftSettings.infinitePayHandle || ''}
+                  disabled={role === 'manager'}
+                  value={draftSettings.infinitePayHandle || ''}
                   onChange={(e) =>
                     setDraftSettings({
                       ...draftSettings,
@@ -1602,15 +1774,13 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
                   className="w-full px-3.5 py-2.5 text-sm font-mono-num border border-black/15 rounded-lg"
                 />
                 <p className="mt-2 text-xs text-[#5C5E5A]">
-                  Os pagamentos vão direto para a conta dessa tag. Confira a conta na InfinitePay
-                  e habilite o Checkout Integrado. Deixe em branco para desativar pagamentos online.
+                  Os pagamentos vão direto para a conta dessa tag. Confira a conta na InfinitePay e habilite o
+                  Checkout Integrado. Deixe em branco para desativar pagamentos online.
                 </p>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold mb-1">
-                  Taxa de Entrega Delivery (R$)
-                </label>
+                <label className="block text-xs font-semibold mb-1">Taxa de Entrega Delivery (R$)</label>
                 <input
                   type="number"
                   step="0.50"
@@ -1619,10 +1789,7 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
                   onChange={(e) =>
                     setDraftSettings({
                       ...draftSettings,
-                      deliveryFeeCents: Math.max(
-                        0,
-                        Math.round(Number(e.target.value || 0) * 100)
-                      ),
+                      deliveryFeeCents: Math.max(0, Math.round(Number(e.target.value || 0) * 100)),
                     })
                   }
                   className="w-full px-3.5 py-2.5 text-sm font-mono-num border border-black/15 rounded-lg"
@@ -1693,14 +1860,10 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
                   <tbody className="divide-y divide-black/[0.06]">
                     {orders.map((order) => (
                       <tr key={order.id}>
-                        <td className="py-3 pr-4 font-mono-num font-semibold">
-                          {order.orderNumber}
-                        </td>
+                        <td className="py-3 pr-4 font-mono-num font-semibold">{order.orderNumber}</td>
                         <td className="py-3 pr-4">
                           <div className="font-medium">{order.customerName}</div>
-                          <div className="text-xs text-[#5C5E5A] font-mono-num">
-                            {order.customerPhone}
-                          </div>
+                          <div className="text-xs text-[#5C5E5A] font-mono-num">{order.customerPhone}</div>
                         </td>
                         <td className="py-3 pr-4 text-xs">
                           {order.serviceType === 'table'
@@ -1712,19 +1875,43 @@ const [activeTab, setActiveTab] = useState<AdminTab>('kds');
                         <td className="py-3 pr-4 font-mono-num font-semibold">
                           {formatBRL(order.totalCents)}
                         </td>
-                        <td className="py-3 pr-4 text-xs font-medium">{order.status}</td>
+                        <td className="py-3 pr-4 text-xs font-medium">
+                          {
+                            {
+                              pending: 'Novo',
+                              paid: 'Pago',
+                              preparing: 'Em preparo',
+                              ready: 'Pronto',
+                              completed: 'Finalizado',
+                              cancelled: 'Cancelado',
+                            }[order.status]
+                          }
+                        </td>
                         <td className="py-3">
                           <div className="flex items-center gap-2">
                             <button
                               type="button"
-                              disabled={order.paymentProvider!=='counter'||!!order.paidAt||order.status==='cancelled'} onClick={() => {if(confirm('Confirmar recebimento no estabelecimento?'))handleOrderStatus(order, 'paid')}}
+                              disabled={
+                                order.paymentProvider !== 'counter' ||
+                                !!order.paidAt ||
+                                order.status === 'cancelled'
+                              }
+                              onClick={() => {
+                                if (confirm('Confirmar recebimento no estabelecimento?'))
+                                  handleOrderStatus(order, 'paid');
+                              }}
                               className="px-2.5 py-1 rounded border border-black/15 text-xs font-semibold hover:bg-black/5"
                             >
                               Confirmar Pago
                             </button>
                             <button
                               type="button"
-                              disabled={!!order.paidAt||order.status==='cancelled'||order.paymentProvider==='infinitepay'} onClick={() => handleOrderStatus(order, 'cancelled')}
+                              disabled={
+                                !!order.paidAt ||
+                                order.status === 'cancelled' ||
+                                order.paymentProvider === 'infinitepay'
+                              }
+                              onClick={() => handleOrderStatus(order, 'cancelled')}
                               className="px-2.5 py-1 rounded border border-red-200 text-xs font-semibold text-red-700 hover:bg-red-50"
                             >
                               Cancelar

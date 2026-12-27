@@ -387,6 +387,27 @@ export function MenuSection({
 
               <h3 className="font-display text-2xl font-semibold text-[#161816]">{detailItem.name}</h3>
               <p className="text-sm text-[#4B4D49] leading-relaxed mt-2">{detailItem.description}</p>
+              {detailItem.sizeGroup && (
+                <fieldset className="mt-4 flex flex-wrap gap-2">
+                  <legend>Tamanho</legend>
+                  {items
+                    .filter((x) => x.sizeGroup === detailItem.sizeGroup)
+                    .map((x) => (
+                      <button
+                        key={x.id}
+                        disabled={!x.available}
+                        aria-pressed={x.id === detailItem.id}
+                        className="rounded-xl border p-3 aria-pressed:bg-emerald-900 aria-pressed:text-white disabled:opacity-40"
+                        onClick={() => {
+                          setExtras([]);
+                          setDetailItem(x);
+                        }}
+                      >
+                        {x.portionInfo || x.name} · {formatBRL(x.priceCents)}
+                      </button>
+                    ))}
+                </fieldset>
+              )}
 
               <div className="mt-5">
                 <label className="block text-xs font-semibold text-[#161816] mb-1.5">
@@ -415,7 +436,13 @@ export function MenuSection({
               <details className="mt-4 text-sm">
                 <summary className="cursor-pointer">Adicionar acompanhamentos e bebidas</summary>
                 {items
-                  .filter((i) => i.available && i.id !== detailItem.id)
+                  .filter(
+                    (i) =>
+                      i.available &&
+                      i.id !== detailItem.id &&
+                      (!detailItem.sizeGroup || i.sizeGroup !== detailItem.sizeGroup) &&
+                      (!detailItem.addonIds?.length || detailItem.addonIds.includes(i.id)),
+                  )
                   .map((i) => (
                     <label key={i.id} className="block py-2">
                       <input

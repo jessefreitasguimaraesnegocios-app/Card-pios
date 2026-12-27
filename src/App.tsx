@@ -30,7 +30,7 @@ import { LiveCustomerOrderBar, OrderBoardView } from './components/OrderBoardVie
 const AdminPanel = lazy(() => import('./components/AdminPanel').then((m) => ({ default: m.AdminPanel })));
 
 function AppContent() {
-  const [activeView, setActiveView] = useState<AppView>('menu');
+  const [activeView, setActiveView] = useState<AppView>(location.hash === '#admin' ? 'admin' : 'menu');
   const [user, setUser] = useState<User | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [authReady, setAuthReady] = useState(false);
@@ -220,6 +220,13 @@ function AppContent() {
         onOpenCart={() => setCartOpen(!settings.unavailable)}
       />
 
+      {activeView === 'menu' && !settings.unavailable && (
+        <div className="text-center py-2 px-4 text-sm font-semibold bg-[#16382c] text-white">
+          {settings.accepting === false
+            ? 'Fechado para novos pedidos · consulte o cardápio'
+            : 'Pedidos abertos · preparo em cerca de ' + (settings.prepMinutes || 30) + ' min'}
+        </div>
+      )}
       {settings.unavailable && (
         <p role="alert" className="bg-amber-100 text-center p-3">
           Site em construção. Consulte o cardápio. Os pedidos ainda estão desativados.

@@ -96,7 +96,7 @@ export const subscribeRestaurantSettings = (cb: (d: RestaurantSettings) => void)
 export const subscribeMenuItems = (cb: (d: MenuItem[]) => void) => field('items', cb);
 export const subscribeOrdersForAdmin = (cb: (d: OrderRecord[]) => void) => watch('orders', cb);
 export const subscribeOrderBoard = (cb: (d: OrderBoardEntry[]) => void) => watch('board', cb);
-async function change(action: string, body: object) {
+export async function change(action: string, body: object) {
   const result = await api(action, body);
   refresh(await api('catalog'));
   return result;

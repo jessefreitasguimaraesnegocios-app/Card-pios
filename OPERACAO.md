@@ -1,6 +1,8 @@
 # Operação do cardápio
 
-## Site publicado em 24/12/2026
+[Guia do proprietário no celular](GUIA.md) · [Super Admin](https://card-pios.vercel.app/super-admin) · [Painel da loja principal](https://card-pios.vercel.app/principal#admin)
+
+## Site publicado
 
 O [Cardápios](https://card-pios.vercel.app/) roda na Vercel. A API em `api/run.ts` usa o Firestore na área de construção. A carga inicial tinha 14 produtos, 5 categorias e nenhum pedido. Consulte [a migração](FIRESTORE.md) antes de trocar o banco.
 
@@ -16,7 +18,7 @@ Na primeira execução local, o servidor copia as configurações, categorias e 
 
 O login continua pelo Firebase Auth. Autorize o domínio no Firebase e use uma conta Google verificada. A conta administrativa inicial do projeto é a responsável pela loja principal e, por padrão, Super Admin. Defina PLATFORM_ADMIN no servidor para separar as funções. Cadastre os outros administradores antigos novamente em Equipe. O histórico Firebase dos últimos 80 pedidos fica disponível para leitura na loja principal conforme as permissões originais. Os relatórios consideram só os novos pagamentos. Confira pedidos e cobranças antigas no sistema anterior antes da migração. As regras remotas do Firebase não foram alteradas.
 
-Em Admin & KDS, use Super Admin para criar a loja com endereço curto e e-mail do proprietário. Acesse /nome-da-loja, configure a marca, modalidades, horários, endereço e imagens e cadastre categorias e produtos. As novas lojas começam com configurações de exemplo e sem produtos. O proprietário pode cadastrar gerente e atendimento. O gerente vê custos, estoque e caixa. Atendimento recebe comandas e opera o preparo.
+Em Gerenciar → Mais, use Super Admin para criar a loja com endereço curto e e-mail do proprietário. Acesse /nome-da-loja, configure a marca, modalidades, horários, endereço e imagens e cadastre categorias e produtos. As novas lojas começam com configurações de exemplo e sem produtos. O proprietário pode cadastrar gerente e atendimento. O gerente vê custos, estoque e caixa. Atendimento recebe comandas e opera o preparo.
 
 ## Atendimento
 
@@ -31,7 +33,7 @@ Cadastre custo e saldo disponível por item. O estoque é reservado ao enviar o 
 ### Recebimento por restaurante
 
 1. Habilite o Checkout Integrado na conta InfinitePay do restaurante.
-2. Na loja, acesse **InfinitePay & Caixa**, informe a InfiniteTag com ou sem o sinal de dólar e clique em **Salvar Pagamentos**. Confira o recebedor antes de confirmar. Somente o proprietário ou Super Admin pode trocar a tag. Para desativar pagamentos online, limpe o campo e salve.
+2. Na loja, acesse **Mais → Recebimentos**, informe a InfiniteTag com ou sem o sinal de dólar e clique em **Salvar Pagamentos**. Confira o recebedor antes de confirmar. Somente o proprietário ou Super Admin pode trocar a tag. Para desativar pagamentos online, limpe o campo e salve.
 3. A Vercel já tem APP_URL configurada como https://card-pios.vercel.app. Se o domínio mudar, atualize a origem HTTPS e publique novamente. Cada loja precisa apenas da tag. O indicador online verifica o formato e a configuração local. Ele não comprova titularidade nem habilitação da conta.
 
 O servidor calcula o total em centavos e guarda a tag no pedido antes de criar o link. O [checkout da InfinitePay](https://www.infinitepay.io/checkout-documentacao) recebe a tag da loja, sem chave de API e sem opções avançadas. As vendas vão para a conta da tag informada. Mudanças de tag afetam apenas os próximos pedidos.
@@ -45,3 +47,15 @@ O estoque fica reservado por 30 minutos, com liberação na próxima consulta. O
 Crie o [plano recorrente](https://ajuda.infinitepay.io/pt-BR/articles/9232324-como-automatizar-cobrancas-com-o-planos-e-recorrencias) na conta da plataforma. Confira valor e periodicidade e preencha PLATFORM_PLAN_URL com o link hospedado. Confira cada recebimento no provedor e registre loja, referência única, valor e validade no Super Admin. A situação financeira é independente da suspensão manual. Não há ativação por simples retorno de um link.
 
 Antes de liberar vendas, valide login, domínio HTTPS, InfiniteTag por estabelecimento, checkout, retorno, webhook, plano e impressão no ambiente final. Testes locais usam respostas simuladas e banco em memória.
+
+## Administração da plataforma
+
+Em **Novo restaurante**, o sistema sugere um endereço a partir do nome. Confira o endereço e o e-mail Google do proprietário. A loja nasce fechada e sem produtos. Copie o link administrativo da loja e entregue ao proprietário pelo canal combinado.
+
+Em cada restaurante, abra **Plano e teste grátis**. Cadastre nome, valor mensal previsto, data final de teste, link do plano da plataforma e permissões para alterar promoções e equipe. O valor mensal previsto soma as lojas habilitadas em dia. O valor recebido vem dos ciclos efetivamente conferidos. A área Uso de recursos mostra o volume aproximado dos registros e links para consultar métricas oficiais dos provedores.
+
+O link inicia a assinatura no provedor. O Super Admin ainda precisa conferir o crédito e registrar referência, valor e validade. O sistema calcula teste, atraso e vigência. A pausa de novos pedidos por atraso é opcional e desativada por padrão. Quando marcada, só afeta lojas com vencimento passado, exceto a principal. A renovação válida remove essa restrição, respeitando suspensão manual e horário.
+
+## Verificação antes de publicar
+
+Execute npm test, npm run lint e npm run build. Teste em tela pequena o guia, o recebimento presencial, a impressão, o acesso da cozinha e o download do PDF. Use respostas simuladas para o checkout. Não use pedidos reais para a demonstração.

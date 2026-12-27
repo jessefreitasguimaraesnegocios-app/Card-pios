@@ -1,3 +1,4 @@
+import { accepting } from './src/service.ts';
 import { calculate, clean, ensure, confirmPayment, link, trusted } from './payment.ts';
 import { owner, createStore, subscription, type Store, type database } from './storage.ts';
 import { day, initial } from './src/pricing.ts';
@@ -19,6 +20,8 @@ export function role(s: Store, email: string) {
 export function release(s: Store, o: any) {
   if (o.status === 'cancelled') return;
   for (const l of o.items) if (l.reserved && s.stock[l.itemId]) s.stock[l.itemId].qty += l.quantity;
+  for (const [id, n] of Object.entries(o.usedIngredients || {}))
+    if (s.ingredients?.[id]) s.ingredients[id].qty += Number(n);
   o.status = 'cancelled';
 }
 function expire(s: Store) {
@@ -44,7 +47,10 @@ export function catalog(s: Store, device: string) {
       .sort((a, b) => a.order - b.order)
       .map((i) => ({
         ...i,
-        available: i.available && s.stock[i.id]?.qty !== 0,
+        available:
+          i.available &&
+          s.stock[i.id]?.qty !== 0 &&
+          Object.entries(s.recipes?.[i.id] || {}).every(([k, n]) => (s.ingredients?.[k]?.qty || 0) >= n),
         sold: best.includes(i.id) ? sales[i.id] : 0,
       })),
     offers: { ...s.offers, coupon: '' },
@@ -69,6 +75,13 @@ export function operate(
             enabled: t.enabled,
             logo: t.settings.logo,
             cycles: t.cycles,
+            planName: t.planName,
+            monthlyCents: t.monthlyCents,
+            planLink: t.planLink,
+            trialUntil: t.trialUntil,
+            pauseOverdue: t.pauseOverdue,
+            features: t.features,
+            bytes: Buffer.byteLength(JSON.stringify(t)),
             ...subscription(t),
           };
         });
@@ -84,6 +97,16 @@ export function operate(
           'Confira endereço, nome e e-mail',
         );
         const t = createStore(clean(b.name), clean(b.email).toLowerCase());
+        t.settings = {
+          ...t.settings,
+          phone: '',
+          address: '',
+          instagram: '',
+          neighborhood: '',
+          tagline: '',
+          serviceMode: 'closed',
+          setupDone: false,
+        };
         t.items = [];
         t.categories = [];
         repo.save(slug, t);
@@ -93,6 +116,20 @@ export function operate(
           ensure(slug !== 'principal');
           ensure(typeof b.enabled === 'boolean');
           target.enabled = b.enabled;
+        } else if (a === 'plan') {
+          ensure(integer(b.monthlyCents) && typeof b.name === 'string');
+          const trial = clean(b.trialUntil, 10);
+          ensure(
+            !trial ||
+              (/^\d{4}-\d{2}-\d{2}$/.test(trial) && new Date(trial).toISOString().slice(0, 10) === trial),
+          );
+          if (Array.isArray(b.features))
+            target.features = ['offers', 'staff'].filter((k) => b.features.includes(k));
+          target.pauseOverdue = slug !== 'principal' && b.pauseOverdue === true;
+          target.trialUntil = trial;
+          target.planName = clean(b.name, 60);
+          target.monthlyCents = b.monthlyCents;
+          target.planLink = b.url ? trusted(b.url) : '';
         } else if (a === 'cycle') {
           ensure(
             /^\d{4}-\d{2}-\d{2}$/.test(b.until) &&
@@ -123,6 +160,7 @@ export function operate(
       r = role(s, email),
       superuser = r === 'super',
       manage = superuser || r === 'owner' || r === 'manager';
+    const overdue = s.pauseOverdue && subscription(s).status === 'Em atraso';
     const device = hash(clean(b.device, 100));
     const handle = clean(s.settings.infinitePayHandle).replace(/^\$/, '');
     const base = process.env.APP_URL?.replace(/\/$/, '') || '';
@@ -183,12 +221,14 @@ export function operate(
           enableTableService: false,
           enableDelivery: false,
           online: false,
+          accepting: false,
         };
         return result;
       }
       result.settings = {
         ...s.settings,
         online,
+        accepting: s.enabled && !overdue && accepting(s.settings),
       };
       return result;
     }
@@ -248,6 +288,7 @@ export function operate(
         );
         return result(previous);
       }
+      ensure(!overdue && accepting(s.settings), 'Loja fechada para novos pedidos');
       const counter = b.counter === true;
       if (!counter) ensure(online, 'Pagamento online indisponível. Consulte a equipe.');
       const record = calculate(b, s, catalog(s, device).visits);
@@ -288,6 +329,15 @@ export function operate(
           s.stock[line.itemId].qty -= line.quantity;
           line.reserved = true;
         }
+      const usage: Record<string, number> = {};
+      for (const l of o.items)
+        for (const [k, n] of Object.entries(s.recipes?.[l.itemId] || {}))
+          usage[k] = (usage[k] || 0) + n * l.quantity;
+      for (const [k, n] of Object.entries(usage)) {
+        ensure(s.ingredients?.[k]?.qty >= n, 'Ingrediente insuficiente');
+        s.ingredients[k].qty -= n;
+      }
+      Object.assign(o, { usedIngredients: usage });
       s.orders.unshift(o);
       save();
       if (counter) return result(o);
@@ -327,11 +377,17 @@ export function operate(
         ...(manage
           ? {
               stock: s.stock,
+              ingredients: s.ingredients || {},
+              recipes: s.recipes || {},
+              features: s.features,
               expenses: s.expenses,
               offers: s.offers,
               staff: s.staff,
               billing: subscription(s),
-              plan,
+              overdue,
+              plan: s.planLink || plan,
+              planName: s.planName,
+              monthlyCents: s.monthlyCents,
               cycles: s.cycles,
             }
           : {}),
@@ -370,7 +426,91 @@ export function operate(
       return save();
     }
     ensure(manage, 'Somente gestão');
-    if (a === 'expense') {
+    if (['staff', 'offers'].includes(a) && s.features)
+      ensure(s.features.includes(a) || superuser, 'Função fora do plano atual');
+    if (a === 'ingredient') {
+      const key = b.id || randomUUID();
+      ensure(
+        typeof key === 'string' &&
+          /^[a-f0-9-]{36}$/.test(key) &&
+          clean(b.name) &&
+          integer(b.qty) &&
+          ['g', 'ml', 'un'].includes(b.unit),
+      );
+      s.ingredients ??= {};
+      s.ingredients[key] = { name: clean(b.name, 80), qty: b.qty, unit: b.unit };
+    } else if (a === 'recipe') {
+      ensure(
+        s.items.some((i) => i.id === b.product) &&
+          Object.hasOwn(s.ingredients || {}, b.ingredient) &&
+          integer(b.qty),
+      );
+      s.recipes ??= {};
+      s.recipes[b.product] ??= {};
+      if (b.qty) s.recipes[b.product][b.ingredient] = b.qty;
+      else delete s.recipes[b.product][b.ingredient];
+    } else if (a === 'service') {
+      if (b.mode === 'open') ensure(!overdue && s.enabled, 'Confira sua assinatura e a situação da loja');
+      ensure(['open', 'closed', 'auto', 'pause', 'resume'].includes(b.mode));
+      if (b.mode === 'pause') s.settings.pauseUntil = Date.now() + 1800000;
+      else {
+        s.settings.pauseUntil = 0;
+        if (b.mode !== 'resume') s.settings.serviceMode = b.mode;
+      }
+      if (b.minutes !== undefined) {
+        ensure(integer(b.minutes, 360) && b.minutes > 0);
+        s.settings.prepMinutes = b.minutes;
+      }
+    } else if (a === 'reorder') {
+      ensure(
+        Array.isArray(b.ids) &&
+          b.ids.length === s.categories.length &&
+          new Set(b.ids).size === s.categories.length,
+      );
+      for (const cat of s.categories) {
+        const n = b.ids.indexOf(cat.id);
+        ensure(n >= 0);
+        cat.order = n + 1;
+      }
+    } else if (a === 'import') {
+      ensure(Array.isArray(b.rows) && b.rows.length && b.rows.length <= 150, 'Envie até 150 produtos');
+      for (const row of b.rows) {
+        const name = clean(row.name, 90),
+          group = clean(row.group, 60);
+        ensure(
+          name && group && integer(row.price) && row.price > 0 && ['food', 'drink'].includes(row.kind),
+          'Confira nome, categoria e preço',
+        );
+        let cat = s.categories.find((c) => c.name.toLowerCase() === group.toLowerCase());
+        if (!cat) {
+          cat = {
+            id: randomUUID(),
+            name: group,
+            order: s.categories.length + 1,
+            kind: row.kind,
+            active: true,
+          };
+          s.categories.push(cat);
+        }
+        ensure(
+          !s.items.some((i) => i.categoryId === cat.id && i.name.toLowerCase() === name.toLowerCase()),
+          'Produto repetido na categoria',
+        );
+        s.items.push({
+          id: randomUUID(),
+          name,
+          kind: cat.kind,
+          categoryId: cat.id,
+          priceCents: row.price,
+          description: clean(row.description, 500),
+          available: true,
+          featured: false,
+          imageUrl: '',
+          portionInfo: '',
+          order: s.items.length + 1,
+        });
+      }
+    } else if (a === 'expense') {
       ensure(integer(b.amount) && b.amount && clean(b.label));
       s.expenses.push({ day: day(), amount: b.amount, label: clean(b.label) });
     } else if (a === 'stock') {
@@ -400,7 +540,8 @@ export function operate(
         ensure(!raw.trim() || validTag(tag), 'Confira a InfiniteTag do restaurante');
         b.value.infinitePayHandle = tag;
       }
-      delete b.value.online;
+      for (const field of ['accepting', 'serviceMode', 'pauseUntil', 'prepMinutes', 'online', 'unavailable'])
+        delete b.value[field];
       s.settings = { ...s.settings, ...b.value };
     } else if (a === 'items' || a === 'categories') {
       const key = clean(b.id, 100);
@@ -408,6 +549,10 @@ export function operate(
       const list: any[] = s[a];
       const index = list.findIndex((i) => i.id === key);
       if (b.value) {
+        if (a === 'items' && b.value.addonIds !== undefined)
+          ensure(
+            Array.isArray(b.value.addonIds) && b.value.addonIds.every((k: unknown) => typeof k === 'string'),
+          );
         ensure(clean(b.value.name) && ['food', 'drink'].includes(b.value.kind));
         if (a === 'items')
           ensure(

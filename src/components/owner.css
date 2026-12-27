@@ -1,0 +1,481 @@
+.backshop {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 12px max(16px, calc((100% - 1040px) / 2));
+  background: #103f32;
+  color: white;
+  font-size: 14px;
+}
+body:has(.owner) {
+  background: #f6f5ef;
+}
+body:has(.owner) footer,
+body:has(.owner) .quick {
+  display: none;
+}
+.owner {
+  --ink: #123e33;
+  max-width: 1080px;
+  margin: auto;
+  padding: 16px 16px 145px;
+  color: var(--ink);
+  font:
+    15px/1.45 system-ui,
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+.owner * {
+  min-width: 0;
+}
+.owner button,
+.owner a,
+.owner summary {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.owner button {
+  min-height: 44px;
+}
+.owner button:disabled {
+  opacity: 0.52;
+}
+.owner input:not([type='checkbox'], [type='radio'], [type='color']),
+.owner select,
+.owner textarea {
+  font-size: 16px;
+  max-width: 100%;
+  min-height: 44px;
+}
+.owner button:focus-visible,
+.owner a:focus-visible {
+  outline: 3px solid #dc7d35;
+}
+.ohead,
+.ohead a,
+.otip,
+.ostatus,
+.olist > * {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ohead {
+  margin: 3px 0 20px;
+}
+.ohead > div {
+  flex: 1;
+}
+.ohead h1,
+.ocard h2 {
+  font:
+    600 28px/1.15 Georgia,
+    serif;
+  letter-spacing: -0.8px;
+}
+.ohead small {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  color: #57685e;
+  margin-bottom: 4px;
+}
+.ohead a,
+.ohead button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  font-size: 13px;
+  background: white;
+  border: 1px solid #d8ded7;
+  border-radius: 14px;
+  min-height: 44px;
+  padding: 0 10px;
+}
+.odock {
+  display: flex;
+  position: fixed;
+  z-index: 48;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(100%, 660px);
+  padding: 7px 6px calc(env(safe-area-inset-bottom) + 8px);
+  border: 1px solid #daddd4;
+  border-radius: 22px 22px 0 0;
+  background: #fff;
+  box-shadow: 0 -6px 32px #0a302312;
+}
+.odock button {
+  position: relative;
+  flex: 1;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 600;
+  gap: 3px;
+  padding: 8px 0;
+  border-radius: 15px;
+}
+.odock button[aria-current] {
+  background: #123e33;
+  color: #fff;
+}
+.odock b {
+  position: absolute;
+  top: 2px;
+  right: 9%;
+  background: #fbd287;
+  color: #193c2c;
+  border-radius: 50%;
+  padding: 1px 6px;
+}
+.ohelp {
+  position: fixed;
+  right: max(14px, calc((100% - 1070px) / 2));
+  bottom: calc(90px + env(safe-area-inset-bottom));
+  background: #fbd287;
+  color: #123e33;
+  width: 44px;
+  border-radius: 50%;
+  font-size: 20px;
+  font-weight: 700;
+  box-shadow: 0 3px 12px #0002;
+  z-index: 35;
+}
+.onotice {
+  position: sticky;
+  top: 8px;
+  z-index: 39;
+  background: #133e33;
+  color: white;
+  border-radius: 14px;
+  padding: 15px;
+}
+.ocard,
+.owner .tools,
+.olist > *,
+.ostatus,
+.otip,
+.okpis > * {
+  background: white;
+  border: 1px solid #dfe3db;
+  border-radius: 18px;
+  padding: 17px;
+  margin-bottom: 12px;
+}
+.ocard {
+  display: grid;
+  gap: 16px;
+}
+.ocard h2 {
+  font-size: 24px;
+}
+.ocard p,
+.ocard small,
+.oproduct small {
+  color: #54655c;
+  line-height: 1.55;
+}
+.ocard progress {
+  width: 100%;
+  accent-color: #287455;
+}
+.ocard label,
+.oproduct label {
+  display: block;
+  font-weight: 600;
+  font-size: 14px;
+}
+.ocard input:not([type='checkbox']),
+.oproduct input {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #ccd5cb;
+  border-radius: 10px;
+  margin-top: 6px;
+  font-weight: 400;
+}
+.ocard input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  accent-color: #123e33;
+  vertical-align: middle;
+}
+.ocard details {
+  border-top: 1px solid #ddd;
+  padding-top: 14px;
+}
+.ocard summary {
+  font-weight: 650;
+  padding: 5px 0;
+}
+.ocard details p {
+  margin: 10px 0;
+}
+.ocard button,
+.oproduct button,
+.oactions a,
+.ophases button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  border: 1px solid #ccd7cd;
+  padding: 10px 13px;
+  border-radius: 12px;
+  font-weight: 600;
+  font-size: 14px;
+}
+.ocard a {
+  text-decoration: underline;
+}
+.ocard .obtn,
+.ophases button[aria-pressed='true'] {
+  background: var(--ink);
+  color: white;
+}
+.oactions,
+.ophases {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.ophases {
+  margin: 14px 0;
+}
+.ophases b {
+  margin-left: 6px;
+}
+.otimer {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  border-radius: 12px;
+  background: #e5f5e3;
+  padding: 6px 10px;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+.late {
+  background: #ffebe4;
+  color: #ac3110;
+}
+.olist,
+.okpis,
+.ogrid {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.olist,
+.okpis {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.olist > *,
+.okpis > * {
+  text-align: left;
+  margin: 0;
+  padding: 15px;
+}
+.olist > * {
+  font-weight: 600;
+}
+.olist svg {
+  width: 20px;
+  flex-shrink: 0;
+}
+.olist svg:last-child,
+.otip svg:last-child {
+  margin-left: auto;
+  width: 15px;
+}
+.ostatus,
+.otip {
+  width: 100%;
+  font-size: 14px;
+  text-align: left;
+}
+.ostatus span {
+  margin-left: auto;
+  color: #62726b;
+  font-size: 13px;
+}
+.ostatus i {
+  border-radius: 50%;
+  width: 10px;
+  height: 10px;
+  background: #cf572e;
+}
+.ostatus .yes {
+  background: #14985c;
+}
+.otip {
+  background: #ffedca;
+  border-color: #eedcb7;
+  font-weight: 650;
+}
+.osales {
+  background: #103f32;
+  color: white;
+  padding: 22px;
+  border-radius: 22px;
+}
+.osales strong {
+  display: block;
+  font-size: 34px;
+  letter-spacing: -1.5px;
+}
+.osales span {
+  font-size: 13px;
+  color: #cfdfd5;
+}
+.obars {
+  display: flex;
+  align-items: end;
+  gap: 5px;
+  margin-top: 16px;
+}
+.obars > div {
+  flex: 1;
+  text-align: center;
+}
+.obars i {
+  display: block;
+  margin: 4px 0;
+  background: #8cae97;
+  border-radius: 5px;
+}
+.obars > div:last-child i {
+  background: #ffcf77;
+}
+.obars span {
+  font-size: 10px;
+}
+.okpis button {
+  font-size: 13px;
+  color: #52695f;
+}
+.okpis b {
+  display: block;
+  font-size: clamp(17px, 4.7vw, 26px);
+  color: var(--ink);
+  margin-top: 5px;
+}
+@media (min-width: 760px) {
+  .ogrid {
+    grid-template-columns: 1.12fr 1fr;
+  }
+  .okpis {
+    margin: 0;
+  }
+  .olist {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .ocard {
+    padding: 24px;
+  }
+}
+@media (max-width: 620px) {
+  .owner .flex {
+    flex-wrap: wrap;
+  }
+  .owner .p-6 {
+    padding: 15px;
+  }
+  .owner .p-12 {
+    padding: 22px;
+  }
+  .owner .shrink-0 {
+    max-width: 100%;
+  }
+  .owner .grid-cols-2:not(.okpis) {
+    grid-template-columns: 1fr;
+  }
+  .owner .tools form,
+  .owner .tools .row {
+    flex-wrap: wrap;
+  }
+  .owner .tools label {
+    width: 100%;
+  }
+  .owner .tools input:not([type='checkbox']) {
+    width: 100%;
+  }
+  .olist > * {
+    font-size: 13px;
+    gap: 6px;
+    padding: 13px 9px;
+  }
+  .ohead {
+    gap: 5px;
+  }
+  .ohead h1 {
+    font-size: 23px;
+  }
+  .ohead a {
+    gap: 4px;
+  }
+  .ohead button,
+  .ohead a {
+    padding: 0 7px;
+  }
+  .owner .text-xs {
+    font-size: 13px;
+  }
+  .owner .tools {
+    padding: 12px;
+  }
+  .owner .grid {
+    max-width: 100%;
+  }
+}
+
+.owner .ohead h1 {
+  font-size: clamp(20px, 5.5vw, 28px);
+}
+.owner .tools .row {
+  gap: 10px;
+}
+.owner .tools input[type='checkbox'] {
+  width: 19px;
+  height: 19px;
+}
+.owner summary {
+  padding-block: 10px;
+}
+.owner .ohelp {
+  opacity: 0.96;
+}
+.owner .tools form {
+  max-width: 100%;
+}
+.owner input[type='file'] {
+  font-size: 14px !important;
+}
+.owner .ohead a svg {
+  display: none;
+}
+@media (max-width: 420px) {
+  .owner .ohead {
+    gap: 4px;
+  }
+  .owner .ohead button,
+  .owner .ohead a {
+    padding-inline: 6px;
+  }
+  .owner .ohead h1 {
+    font-size: 20px;
+  }
+  .owner .inline-flex.items-center.p-1 button {
+    padding-inline: 10px;
+    white-space: nowrap;
+  }
+  .owner .inline-flex.items-center.p-1 {
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+}

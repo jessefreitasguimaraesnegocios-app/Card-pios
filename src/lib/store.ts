@@ -17,13 +17,16 @@ export async function api(action: string, data: object = {}) {
   });
   const result = await res.json();
   if (!res.ok) throw Error(result.error || 'Serviço indisponível');
+  if (action === 'workflow') window.dispatchEvent(new Event('refresh-orders'));
   return result;
 }
 export function watch(action: string, cb: (data: any) => void) {
   let active = true,
     timer: number,
     last = '';
+  let serial = 0;
   async function tick() {
+    const current = ++serial;
     if (document.hidden) {
       timer = window.setTimeout(tick, 5000);
       return;
@@ -33,7 +36,7 @@ export function watch(action: string, cb: (data: any) => void) {
       const result = await api(action);
       const key = JSON.stringify(result);
       if (active && last === key) delay = action === 'catalog' ? 180000 : 20000;
-      if (active && last !== key) {
+      if (active && current === serial && last !== key) {
         cb(result);
         last = key;
       }
@@ -42,10 +45,16 @@ export function watch(action: string, cb: (data: any) => void) {
       const status = document.getElementById('load-status');
       if (status) status.textContent = String(e);
     }
-    if (active) timer = window.setTimeout(tick, delay);
+    if (active && current === serial) timer = window.setTimeout(tick, delay);
   }
+  function refresh() {
+    clearTimeout(timer);
+    void tick();
+  }
+  if (action === 'orders') window.addEventListener('refresh-orders', refresh);
   tick();
   return () => {
+    window.removeEventListener('refresh-orders', refresh);
     active = false;
     clearTimeout(timer);
   };

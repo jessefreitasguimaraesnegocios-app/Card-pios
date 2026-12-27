@@ -25,6 +25,14 @@ export function createStore(name: string, email: string) {
     calls: [] as any[],
     orders: [] as any[],
     cycles: [] as any[],
+    pauseOverdue: false,
+    trialUntil: '',
+    features: ['offers', 'staff'],
+    ingredients: {} as Record<string, { name: string; qty: number; unit: string }>,
+    recipes: {} as Record<string, Record<string, number>>,
+    planName: '',
+    monthlyCents: 0,
+    planLink: '',
     enabled: true,
   };
 }
@@ -81,6 +89,8 @@ export async function openStore() {
 }
 export function subscription(s: Store, today = day()) {
   const until = s.cycles.at(-1)?.until;
+  if (!until && s.trialUntil)
+    return { until: s.trialUntil, status: s.trialUntil >= today ? 'Em teste' : 'Em atraso' };
   return { until, status: !until ? 'Aguardando pagamento' : until >= today ? 'Em dia' : 'Em atraso' };
 }
 const identities = new Map<string, { email: string; expires: number }>();

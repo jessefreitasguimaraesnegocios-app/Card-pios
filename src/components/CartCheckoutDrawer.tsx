@@ -135,6 +135,7 @@ export function CartCheckoutDrawer({
         sessionStorage.setItem(key, digest);
         sessionStorage.setItem(key + 'id', attempt);
       }
+      if (settings.accepting === false) throw Error('Restaurante fechado para novos pedidos.');
       const apiData = await api('checkout', { ...payload, attempt });
       const { orderNsu, orderNumber, checkoutUrl, mode } = apiData;
       sessionStorage.removeItem(key);
@@ -250,9 +251,7 @@ export function CartCheckoutDrawer({
               ) : (
                 <div className="border border-black/10 rounded-xl p-6 space-y-4">
                   <div className="flex items-center justify-between">
-                    <span className="text-sm font-semibold text-[#161816]">
-                      Pague diretamente à equipe.
-                    </span>
+                    <span className="text-sm font-semibold text-[#161816]">Pague diretamente à equipe.</span>
                   </div>
                 </div>
               )}
@@ -344,9 +343,7 @@ export function CartCheckoutDrawer({
                           ? 'text-white border-transparent'
                           : 'bg-white text-[#4B4D49] border-black/15'
                       }`}
-                      style={
-                        serviceType === 'table' ? { backgroundColor: settings.primaryColor } : undefined
-                      }
+                      style={serviceType === 'table' ? { backgroundColor: settings.primaryColor } : undefined}
                     >
                       Na Mesa
                     </button>
@@ -359,9 +356,7 @@ export function CartCheckoutDrawer({
                         ? 'text-white border-transparent'
                         : 'bg-white text-[#4B4D49] border-black/15'
                     }`}
-                    style={
-                      serviceType === 'pickup' ? { backgroundColor: settings.primaryColor } : undefined
-                    }
+                    style={serviceType === 'pickup' ? { backgroundColor: settings.primaryColor } : undefined}
                   >
                     Retirar Balcão
                   </button>
@@ -416,9 +411,7 @@ export function CartCheckoutDrawer({
 
                 {serviceType === 'table' && (
                   <div>
-                    <label className="block text-xs font-semibold text-[#161816] mb-1">
-                      Número da Mesa
-                    </label>
+                    <label className="block text-xs font-semibold text-[#161816] mb-1">Número da Mesa</label>
                     <input
                       type="text"
                       required
@@ -556,17 +549,19 @@ export function CartCheckoutDrawer({
             <button
               type="submit"
               form="checkout-form"
-              disabled={isSubmitting}
+              disabled={isSubmitting || settings.accepting === false}
               className="btn-tactile w-full py-3.5 px-5 rounded-lg text-sm font-semibold text-white flex items-center justify-center gap-2 disabled:opacity-60"
               style={{ backgroundColor: settings.primaryColor }}
             >
               <CreditCard className="w-4 h-4" />
               <span>
-                {isSubmitting
-                  ? 'Enviando pedido…'
-                  : counter && (serviceType !== 'delivery' || !!settings.payOnDelivery)
-                    ? 'Enviar pedido'
-                    : 'Finalizar com InfinitePay'}
+                {settings.accepting === false
+                  ? 'Loja fechada'
+                  : isSubmitting
+                    ? 'Enviando pedido…'
+                    : counter && (serviceType !== 'delivery' || !!settings.payOnDelivery)
+                      ? 'Enviar pedido'
+                      : 'Finalizar com InfinitePay'}
               </span>
             </button>
           </div>

@@ -230,3 +230,87 @@ test('recebedor por loja, sem chave, com confirmação pela tag original', async
   await set('');
   assert.equal(await online(), false);
 });
+import { accepting } from './src/service.ts';
+test('horários de Brasília, pausa, virada de dia e loja fechada', async () => {
+  const { run, b, get } = fixture();
+  const set = get().settings;
+  set.serviceMode = 'auto';
+  set.hoursSchedule.seg = '18:00 – 02:00';
+  set.hoursSchedule.ter = 'Fechado';
+  assert.equal(accepting(set, Date.parse('2026-12-22T04:55Z')), true);
+  assert.equal(accepting(set, Date.parse('2026-12-22T05:00Z')), false);
+  await assert.rejects(run('principal', 'service', { mode: 'closed' }, ''));
+  await run('principal', 'service', { mode: 'closed', minutes: 44 }, owner);
+  assert.equal((await run('principal', 'catalog', {}, '')).settings.accepting, false);
+  await assert.rejects(run('principal', 'checkout', b, ''), /fechada/);
+  await run('principal', 'service', { mode: 'open' }, owner);
+  await run('principal', 'service', { mode: 'pause' }, owner);
+  await assert.rejects(run('principal', 'checkout', b, ''), /fechada/);
+  assert.equal(get().settings.prepMinutes, 44);
+  await run('principal', 'service', { mode: 'open' }, owner);
+  assert.equal((await run('principal', 'catalog', {}, '')).settings.accepting, true);
+});
+test('loja isolada, importação atômica, categorias, teste e permissões do plano', async () => {
+  const { repo, run } = fixture(),
+    email = 'dono@example.org';
+  await run('super-admin', 'create', { slug: 'cantina', name: 'Cantina', email }, owner);
+  assert.equal((await run('cantina', 'catalog', {}, '')).settings.accepting, false);
+  const row = { name: 'Café', group: 'Bebidas', kind: 'drink', price: 600 };
+  await assert.rejects(run('cantina', 'import', { rows: [row, row] }, email));
+  assert.equal(repo.read('cantina').items.length, 0);
+  await run(
+    'cantina',
+    'import',
+    { rows: [row, { ...row, name: 'Pão', group: 'Lanche', kind: 'food' }] },
+    email,
+  );
+  const ids = repo
+    .read('cantina')
+    .categories.map((x) => x.id)
+    .reverse();
+  await run('cantina', 'reorder', { ids }, email);
+  assert.deepEqual(
+    (await run('cantina', 'catalog', {}, '')).categories.map((x: any) => x.id),
+    ids,
+  );
+  const plan = { slug: 'cantina', name: 'Base', monthlyCents: 5000, trialUntil: '2099-12-31', features: [] };
+  await assert.rejects(run('super-admin', 'plan', plan, email));
+  await run('super-admin', 'plan', plan, owner);
+  assert.equal(subscription(repo.read('cantina')).status, 'Em teste');
+  assert.equal(subscription(repo.read('cantina'), '2100-01-01').status, 'Em atraso');
+  await assert.rejects(run('cantina', 'staff', { email: 'extra@example.org', role: 'manager' }, email));
+  await assert.rejects(run('cantina', 'offers', {}, email));
+});
+test('receita reserva insumos, bloqueia falta e devolve ao cancelar', async () => {
+  const { run, get, b, item } = fixture();
+  await run('principal', 'ingredient', { name: 'Farinha', qty: 150, unit: 'g' }, owner);
+  const id = Object.keys(get().ingredients)[0];
+  await run('principal', 'recipe', { product: item.id, ingredient: id, qty: 100 }, owner);
+  const order = await run('principal', 'checkout', { ...b, counter: true }, '');
+  assert.equal(get().ingredients[id].qty, 50);
+  await assert.rejects(
+    run('principal', 'checkout', { ...b, attempt: randomUUID(), counter: true }, ''),
+    /Ingrediente/,
+  );
+  assert.equal(get().ingredients[id].qty, 50);
+  await run('principal', 'workflow', { id: order.orderNsu, updates: { status: 'cancelled' } }, owner);
+  assert.equal(get().ingredients[id].qty, 150);
+});
+
+test('pausa opcional por atraso não afeta loja sem adesão e reabre após renovação', async () => {
+  const { run, repo } = fixture();
+  const email = 'loja@example.com';
+  const slug = 'trial';
+  await run('super-admin', 'create', { slug, name: 'Loja', email }, owner);
+  await run(slug, 'service', { mode: 'open' }, email);
+  const status = async () => (await run(slug, 'catalog', {}, '')).settings.accepting;
+  const plan = { slug, name: 'Mensal', trialUntil: '2000-01-01', monthlyCents: 4900 };
+  await run('super-admin', 'plan', plan, owner);
+  assert.equal(await status(), true);
+  await run('super-admin', 'plan', { ...plan, pauseOverdue: true }, owner);
+  assert.equal(await status(), false);
+  await assert.rejects(run(slug, 'service', { mode: 'open' }, email));
+  await run('super-admin', 'cycle', { slug, ref: 'recibo-1', amount: 4900, until: '2099-01-01' }, owner);
+  assert.equal(await status(), true);
+  assert.equal(repo.read(slug).cycles.length, 1);
+});

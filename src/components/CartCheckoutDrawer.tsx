@@ -38,12 +38,8 @@ export function CartCheckoutDrawer({
   onClearCart,
   onOrderCreated,
 }: CartCheckoutDrawerProps) {
-  const defaultService: ServiceType = settings.enableTableService
-    ? 'table'
-    : settings.enableDelivery && (settings.online || settings.payOnDelivery)
-      ? 'delivery'
-      : 'pickup';
-
+  const canDeliver = settings.enableDelivery && (settings.online || settings.payOnDelivery);
+  const defaultService: ServiceType = settings.enableTableService && table ? 'table' : 'pickup';
   const [serviceType, setServiceType] = useState<ServiceType>(defaultService);
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
@@ -52,7 +48,8 @@ export function CartCheckoutDrawer({
   const [code, coupon] = useState('');
   const [split, divide] = useState(1);
   const [payAtVenue, payHere] = useState(false);
-  const counter = payAtVenue || !settings.online;
+  const counter =
+    (!settings.online || payAtVenue) && (serviceType !== 'delivery' || !!settings.payOnDelivery);
   const [deliveryAddress, setDeliveryAddress] = useState('');
   const [orderNotes, setOrderNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -158,6 +155,11 @@ export function CartCheckoutDrawer({
   };
 
   const resetAndClose = () => {
+    if (checkoutResult) {
+      setServiceType(defaultService);
+      payHere(false);
+      setTableNumber(table);
+    }
     setCheckoutResult(null);
     coupon('');
     applyCode('');
@@ -358,9 +360,9 @@ export function CartCheckoutDrawer({
                     }`}
                     style={serviceType === 'pickup' ? { backgroundColor: settings.primaryColor } : undefined}
                   >
-                    Retirar Balcão
+                    Retirar no balcão
                   </button>
-                  {settings.enableDelivery && settings.online && (
+                  {canDeliver && (
                     <button
                       type="button"
                       onClick={() => setServiceType('delivery')}
@@ -373,7 +375,7 @@ export function CartCheckoutDrawer({
                         serviceType === 'delivery' ? { backgroundColor: settings.primaryColor } : undefined
                       }
                     >
-                      Delivery
+                      Entrega
                     </button>
                   )}
                 </div>

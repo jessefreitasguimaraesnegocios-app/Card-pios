@@ -246,6 +246,9 @@ export function Overview({
   const total = values[6],
     diff = total - values[5],
     expenses = p.expenses.reduce((n: number, e: any) => n + (e.day === days[6] ? e.amount : 0), 0);
+  const missingCost = today.some((o) =>
+    o.items.some((i) => i.costKnown === false || (i.costKnown === undefined && !i.cost)),
+  );
   const cost = today.flatMap((o) => o.items).reduce((n, i) => n + ((i as any).cost || 0) * i.quantity, 0);
   const active = orders.filter(
     (o) => !['completed', 'cancelled'].includes(o.status) && (o.paidAt || o.paymentProvider === 'counter'),
@@ -296,10 +299,10 @@ export function Overview({
           {[
             ['Pedidos pagos', today.length],
             ['Ticket médio', money(today.length ? Math.round(total / today.length) : 0)],
-            ['Lucro estimado', money(total - expenses - cost)],
+            ['Lucro estimado', missingCost ? 'Incompleto' : money(total - expenses - cost)],
             ['Estoque baixo', low],
           ].map(([label, n], i) => (
-            <button key={label} onClick={() => go(i === 3 ? 'stock' : 'finance')}>
+            <button key={label} onClick={() => go(i === 3 || (i === 2 && missingCost) ? 'stock' : 'finance')}>
               {label}
               <b>{n}</b>
             </button>
@@ -307,7 +310,9 @@ export function Overview({
         </section>
       </div>
       <small style={{ display: 'block', marginBottom: 12 }}>
-        Estimativa antes de taxas. Custos não cadastrados contam como zero.
+        {missingCost
+          ? 'Faltam custos nas vendas de hoje. Cadastre o custo dos produtos em Estoque para calcular o lucro das próximas vendas.'
+          : 'Estimativa antes de taxas.'}
       </small>
       <button className="otip" onClick={() => go('kds')}>
         <ClipboardList />

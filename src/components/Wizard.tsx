@@ -50,23 +50,39 @@ export function Wizard({
     warn('');
     try {
       if (!data.name.trim()) throw Error('Informe o nome da loja.');
-      if (i === 2 && !items) throw Error('Adicione um produto antes de continuar.');
+      if (i === 2 && !items) {
+        const name = draft.dish?.trim(),
+          group = draft.group?.trim() || 'Pratos';
+        const priceText = (draft.price || '').trim().replace(',', '.');
+        const price = Math.round(Number(priceText) * 100);
+        if (!name || !/^\d+(\.\d{1,2})?$/.test(priceText) || !price)
+          throw Error('Preencha o nome e o preço. Exemplo: 32,50.');
+        await change('import', { rows: [{ name, group, price, kind: draft.kind || 'food' }] });
+      }
       if (
         draft.fields?.infinitePayHandle !== undefined &&
         data.infinitePayHandle !== s.infinitePayHandle &&
         !window.confirm('Confirma a nova conta de recebimento ' + data.infinitePayHandle + '?')
       )
         return;
+      if (i === 4 && data.enableDelivery && !data.payOnDelivery && !s.online)
+        throw Error('Para entregar, aceite pagamento na entrega ou configure a InfiniteTag.');
       if (i === 5) {
         if (!window.confirm('Abrir a loja agora e aceitar novos pedidos?')) return;
-        await saveRestaurantSettings({ ...s, setupDone: true });
-        await change('service', { mode: 'open', minutes: s.prepMinutes || 30 });
+        await change('service', { mode: 'open', minutes: s.prepMinutes || 30, finishSetup: true });
         localStorage.removeItem(key);
         go('share');
         return;
       }
-      if (draft.fields) await saveRestaurantSettings({ ...s, ...draft.fields });
-      patch({ step: i + 1, fields: null });
+      if (i === 4 && data.enableDelivery) {
+        const v = String(draft.fee ?? s.deliveryFeeCents / 100)
+          .trim()
+          .replace(',', '.');
+        if (!/^\d+(\.\d{1,2})?$/.test(v)) throw Error('Confira a taxa de entrega. Exemplo: 6,50.');
+        await saveRestaurantSettings({ ...data, deliveryFeeCents: Math.round(Number(v) * 100) });
+      } else if (draft.fields) await saveRestaurantSettings({ ...s, ...draft.fields });
+      patch({ step: i + 1, fields: null, fee: undefined });
+      window.scrollTo(0, 0);
     } catch (e) {
       warn(e instanceof Error ? e.message : 'Não foi possível salvar.');
     } finally {
@@ -127,8 +143,58 @@ export function Wizard({
       )}
       {i === 2 && (
         <>
-          <p>{items} produtos cadastrados. Volte pelo botão Primeiros passos depois de salvar.</p>
-          <button onClick={() => go('menu')}>Abrir cardápio →</button>
+          {items ? (
+            <p>
+              {items === 1 ? '1 produto cadastrado' : items + ' produtos cadastrados'}. Você pode continuar ou
+              editar o cardápio.
+            </p>
+          ) : (
+            <>
+              <p>Crie o primeiro item aqui. Você poderá adicionar fotos e outros produtos depois.</p>
+              <label>
+                Nome do produto
+                <input
+                  maxLength={90}
+                  value={draft.dish || ''}
+                  placeholder="Ex. Risoto de abóbora"
+                  onChange={(e) => patch({ dish: e.target.value })}
+                />
+              </label>
+              <label>
+                Preço em reais
+                <input
+                  inputMode="decimal"
+                  placeholder="32,50"
+                  value={draft.price || ''}
+                  onChange={(e) => patch({ price: e.target.value })}
+                />
+              </label>
+              <label>
+                Categoria
+                <input
+                  maxLength={60}
+                  value={draft.group ?? 'Pratos'}
+                  onChange={(e) => patch({ group: e.target.value })}
+                />
+              </label>
+              <label>
+                Quem prepara
+                <select
+                  className="block w-full border rounded-lg p-2"
+                  value={draft.kind || 'food'}
+                  onChange={(e) =>
+                    patch({ kind: e.target.value, group: e.target.value === 'drink' ? 'Bebidas' : 'Pratos' })
+                  }
+                >
+                  <option value="food">Cozinha</option>
+                  <option value="drink">Bar</option>
+                </select>
+              </label>
+            </>
+          )}
+          <button onClick={() => go('menu')}>
+            {items ? 'Editar cardápio' : 'Prefiro importar uma planilha'} →
+          </button>
         </>
       )}
       {i === 3 &&
@@ -161,17 +227,16 @@ export function Wizard({
               {t}
             </label>
           ))}
+          {data.enableDelivery && !data.payOnDelivery && !s.online && (
+            <p>Sem pagamento online, marque Pagamento na entrega para aceitar entregas.</p>
+          )}
           {data.enableDelivery && (
             <label>
               Taxa de entrega em R$
               <input
-                type="number"
-                min="0"
-                step=".01"
-                value={data.deliveryFeeCents / 100}
-                onChange={(e) =>
-                  patch({ fields: { ...draft.fields, deliveryFeeCents: Math.round(+e.target.value * 100) } })
-                }
+                inputMode="decimal"
+                value={draft.fee ?? (s.deliveryFeeCents / 100).toFixed(2).replace('.', ',')}
+                onChange={(e) => patch({ fee: e.target.value })}
               />
             </label>
           )}
@@ -190,7 +255,7 @@ export function Wizard({
         </>
       )}
       {error && <p role="alert">{error}</p>}
-      <div className="oactions">
+      <div className="oactions wizard-nav">
         {i > 0 && (
           <button disabled={busy} onClick={() => patch({ step: i - 1 })}>
             Voltar

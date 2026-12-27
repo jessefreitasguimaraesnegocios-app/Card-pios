@@ -93,6 +93,8 @@ export interface CartItem {
 }
 
 export interface OrderItemPayload {
+  costKnown?: boolean;
+  cost?: number;
   itemId: string;
   name: string;
   priceCents: number;

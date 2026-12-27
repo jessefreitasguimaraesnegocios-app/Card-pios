@@ -479,3 +479,23 @@ body:has(.owner) .quick {
     flex-wrap: wrap;
   }
 }
+
+.owner .wizard-nav {
+  position: sticky;
+  bottom: calc(82px + env(safe-area-inset-bottom));
+  padding: 8px 0;
+  background: white;
+  border-top: 1px solid #e7ece6;
+  z-index: 3;
+}
+.owner .wizard-nav .obtn {
+  flex: 1;
+}
+.owner:has(.wizard-nav) .ohelp {
+  position: static;
+  float: right;
+  margin: 0 0 6px 8px;
+}
+.owner:has(.wizard-nav) .ocard {
+  clear: both;
+}

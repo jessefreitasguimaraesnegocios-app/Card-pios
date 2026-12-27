@@ -15,9 +15,9 @@ export function HeroSection({ settings, onExploreMenu, onOpenBoard }: HeroSectio
     settings.showHours && {
       key: 'hours',
       icon: Clock,
-      kicker: openStatus.isOpen ? 'Aberto agora' : openStatus.label,
+      kicker: settings.accepting === false ? 'Pedidos fechados' : 'Horário de hoje',
       title: `Hoje: ${openStatus.todayHours}`,
-      subtitle: settings.hoursLunchNote || 'Almoço e boteco à la carte',
+      subtitle: settings.hoursLunchNote || '',
     },
     settings.showKidsSpace && {
       key: 'kids',
@@ -57,7 +57,7 @@ export function HeroSection({ settings, onExploreMenu, onOpenBoard }: HeroSectio
             <div>
               <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#5C5E5A] mb-5">
                 <span>{settings.neighborhood}</span>
-                <span aria-hidden="true">·</span>
+                {settings.neighborhood && settings.address && <span aria-hidden="true">·</span>}
                 <span>{settings.address}</span>
                 {settings.instagram && (
                   <>
@@ -102,7 +102,11 @@ export function HeroSection({ settings, onExploreMenu, onOpenBoard }: HeroSectio
             <div className="mt-10 pt-6 border-t border-black/[0.08] hidden sm:flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-[#5C5E5A]">
               <span>Pedido direto para Cozinha & Bar</span>
               <span aria-hidden="true">·</span>
-              <span>{settings.online?'Pagamento via InfinitePay (Pix e cartão)':'Pagamento no estabelecimento'}</span>
+              <span>
+                {settings.online
+                  ? 'Pagamento via InfinitePay (Pix e cartão)'
+                  : 'Pagamento no estabelecimento'}
+              </span>
               {settings.enableTableService && (
                 <>
                   <span aria-hidden="true">·</span>
@@ -136,11 +140,9 @@ export function HeroSection({ settings, onExploreMenu, onOpenBoard }: HeroSectio
               <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between gap-4 text-white">
                 <div>
                   <p className="text-xs text-white/80 mb-1">
-                    {openStatus.isOpen ? 'Salão em funcionamento' : openStatus.label}
+                    {settings.accepting === false ? 'Pedidos fechados' : 'Recebendo pedidos'}
                   </p>
-                  <p className="font-display text-lg sm:text-xl font-medium leading-snug">
-                    {settings.name}
-                  </p>
+                  <p className="font-display text-lg sm:text-xl font-medium leading-snug">{settings.name}</p>
                 </div>
                 {settings.showHours && (
                   <span className="font-mono-num text-xs px-3 py-1.5 rounded-md bg-black/50 backdrop-blur-sm border border-white/20 whitespace-nowrap shrink-0">

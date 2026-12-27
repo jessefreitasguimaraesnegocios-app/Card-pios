@@ -20,6 +20,11 @@ export async function api(action: string, data: object = {}) {
   if (action === 'workflow') window.dispatchEvent(new Event('refresh-orders'));
   return result;
 }
+let kitchenOpen = false;
+export function setKitchenOpen(open: boolean) {
+  kitchenOpen = open;
+  if (open) window.dispatchEvent(new Event('refresh-orders'));
+}
 export function watch(action: string, cb: (data: any) => void) {
   let active = true,
     timer: number,
@@ -34,14 +39,19 @@ export function watch(action: string, cb: (data: any) => void) {
     let delay = action === 'catalog' ? 60000 : 12000;
     try {
       const result = await api(action);
+      if (!active || current !== serial) return;
+      if (action === 'orders') window.dispatchEvent(new CustomEvent('order-sync', { detail: Date.now() }));
       const key = JSON.stringify(result);
       if (active && last === key) delay = action === 'catalog' ? 180000 : 20000;
+      if (action === 'orders' && kitchenOpen) delay = 6000;
       if (active && current === serial && last !== key) {
         cb(result);
         last = key;
       }
     } catch (e) {
-      delay = 60000;
+      if (!active || current !== serial) return;
+      if (action === 'orders') window.dispatchEvent(new CustomEvent('order-sync', { detail: -1 }));
+      delay = action === 'orders' && kitchenOpen ? 12000 : 60000;
       const status = document.getElementById('load-status');
       if (status) status.textContent = String(e);
     }
@@ -51,9 +61,14 @@ export function watch(action: string, cb: (data: any) => void) {
     clearTimeout(timer);
     void tick();
   }
+  const resume = () => {
+    if (!document.hidden) refresh();
+  };
+  document.addEventListener('visibilitychange', resume);
   if (action === 'orders') window.addEventListener('refresh-orders', refresh);
   tick();
   return () => {
+    document.removeEventListener('visibilitychange', resume);
     window.removeEventListener('refresh-orders', refresh);
     active = false;
     clearTimeout(timer);

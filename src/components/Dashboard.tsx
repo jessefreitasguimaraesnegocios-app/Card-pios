@@ -103,6 +103,9 @@ export function Dashboard({
   const sales = orders.filter(
     (o) => o.status !== 'cancelled' && o.paidAt && day(new Date(o.paidAt)).startsWith(period),
   );
+  const missingCost = sales.some((o) =>
+    o.items.some((i) => i.costKnown === false || (i.costKnown === undefined && !i.cost)),
+  );
   const ranking = new Map<string, number>();
   let revenue = 0,
     cost = 0;
@@ -205,11 +208,17 @@ export function Dashboard({
                 ].map(([k, v]) => (
                   <div key={k}>
                     <small>{k}</small>
-                    <strong>{money(Number(v))}</strong>
+                    <strong>
+                      {missingCost && (k === 'Lucro estimado' || k === 'Custo dos itens')
+                        ? 'Dados incompletos'
+                        : money(Number(v))}
+                    </strong>
                   </div>
                 ))}
               </div>
-              <small>Somente pagamentos registrados. Itens sem custo informado entram com custo zero.</small>
+              <small>
+                Somente pagamentos registrados. O lucro exige custos cadastrados na data da venda.
+              </small>
               {[...ranking]
                 .sort((a, b) => b[1] - a[1])
                 .slice(0, 8)

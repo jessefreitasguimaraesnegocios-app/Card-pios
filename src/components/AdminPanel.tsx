@@ -2,7 +2,7 @@ import { OwnerNav, Timer, Service } from './Owner';
 import { Wizard } from './Wizard';
 import { Share, PayGuide } from './Share';
 import { Importer, ProductTools, SortGroups } from './ProductTools';
-import { api } from '../lib/store';
+import { api, shop, setKitchenOpen } from '../lib/store';
 import { Dashboard } from './Dashboard';
 import { useEffect, useState } from 'react';
 import type { User } from 'firebase/auth';
@@ -98,7 +98,18 @@ export function AdminPanel({
   const [tab, setTab] = useState('home');
   const [phase, setPhase] = useState(0);
   const activeTab = restricted && tab !== 'help' ? 'kds' : tab;
+  const [sync, setSync] = useState(0);
+  useEffect(() => {
+    const update = (event: Event) => setSync((event as CustomEvent<number>).detail);
+    window.addEventListener('order-sync', update);
+    setKitchenOpen(activeTab === 'kds' && !!role && role !== 'denied' && isAdmin);
+    return () => {
+      setKitchenOpen(false);
+      window.removeEventListener('order-sync', update);
+    };
+  }, [activeTab, role, isAdmin]);
   function go(t: string) {
+    if (['delivery', 'finance', 'home'].includes(t)) window.dispatchEvent(new Event('refresh-orders'));
     setTab(t);
     setPhase(0);
     window.scrollTo({ top: 0 });
@@ -108,7 +119,8 @@ export function AdminPanel({
       role &&
       role !== 'kitchen' &&
       settings.setupDone === false &&
-      !localStorage.getItem('welcome-' + user?.uid + location.pathname)
+      (!localStorage.getItem('welcome-' + user?.uid + location.pathname) ||
+        !!localStorage.getItem('setup-v1-' + shop + user?.uid))
     ) {
       setTab('setup');
       localStorage.setItem('welcome-' + user?.uid + location.pathname, '1');
@@ -127,6 +139,7 @@ export function AdminPanel({
   }
   const [kdsStation, setKdsStation] = useState<KdsStationFilter>('all');
   const [draftSettings, setDraftSettings] = useState<RestaurantSettings>(settings);
+  const [fee, setFee] = useState<string | null>(null);
   const [savingSettings, setSavingSettings] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [seeding, setSeeding] = useState(false);
@@ -211,7 +224,15 @@ export function AdminPanel({
         )
       )
         return;
-      await saveRestaurantSettings(draftSettings);
+      const editedFee = fee?.trim().replace(',', '.');
+      if (editedFee !== undefined && !/^\d+(\.\d{1,2})?$/.test(editedFee))
+        throw Error('Informe a taxa em reais, como 6,50.');
+      await saveRestaurantSettings({
+        ...draftSettings,
+        deliveryFeeCents:
+          editedFee === undefined ? draftSettings.deliveryFeeCents : Math.round(Number(editedFee) * 100),
+      });
+      setFee(null);
       showToast('Configurações salvas e publicadas em tempo real.');
     } catch (error) {
       showToast(error instanceof Error ? error.message : 'Falha ao salvar configurações');
@@ -457,6 +478,17 @@ export function AdminPanel({
       {activeTab === 'delivery' && (
         <section className="ocard">
           <h2>Entrega em domicílio</h2>
+          <p>
+            {settings.enableDelivery && (settings.payOnDelivery || settings.online)
+              ? 'Taxa de entrega: ' + formatBRL(settings.deliveryFeeCents)
+              : 'Entrega desativada. Habilite o pagamento online ou na entrega.'}
+          </p>
+          {!orders.some(
+            (o) =>
+              o.serviceType === 'delivery' &&
+              o.status !== 'cancelled' &&
+              (o.paidAt || o.paymentProvider === 'counter'),
+          ) && <small>Nenhuma entrega recebida.</small>}
           <p>Configure a taxa e as formas de pagamento na seção Recebimentos.</p>
           <button className="obtn" onClick={() => go('payments')}>
             Configurar entregas
@@ -471,13 +503,21 @@ export function AdminPanel({
             .map((o) => (
               <div key={o.id}>
                 <strong>
-                  {o.orderNumber} · {o.customerName}
+                  {o.orderNumber} · {o.customerName} · {formatBRL(o.totalCents)}
                 </strong>
                 <p>
                   {o.deliveryAddress} ·{' '}
                   {o.status === 'completed' ? 'Entregue' : o.status === 'ready' ? 'Pronto' : 'Em aberto'}
                 </p>
-                <button onClick={() => go('kds')}>Ver pedidos</button>
+                <p>{o.paidAt ? 'Pago' : 'Cobrar na entrega'}</p>
+                <button
+                  onClick={() => {
+                    go('kds');
+                    if (o.status === 'completed') setPhase(4);
+                  }}
+                >
+                  Ver pedidos
+                </button>
               </div>
             ))}
         </section>
@@ -496,6 +536,7 @@ export function AdminPanel({
       <Dashboard tab={activeTab} go={go} orders={orders} items={items} settings={settings} />
       {activeTab === 'kds' && (
         <div className="ophases">
+          <button onClick={() => window.dispatchEvent(new Event('refresh-orders'))}>Atualizar pedidos</button>
           {['Todos', 'Novos', 'Em preparo', 'Prontos', 'Finalizados'].map((label, i) => (
             <button key={label} aria-pressed={phase === i} onClick={() => setPhase(i)}>
               {label} <b>{i ? orders.filter((o) => stage(o) === i).length : activeKdsOrders.length}</b>
@@ -551,7 +592,13 @@ export function AdminPanel({
               </button>
             </div>
 
-            <p className="text-xs text-[#5C5E5A]">O painel dos clientes é atualizado automaticamente.</p>
+            <p className="text-xs text-[#5C5E5A]">
+              {sync < 0
+                ? 'Sem conexão. Os pedidos podem estar desatualizados. Toque em Atualizar pedidos.'
+                : sync
+                  ? 'Última atualização às ' + new Date(sync).toLocaleTimeString('pt-BR')
+                  : 'Buscando pedidos…'}
+            </p>
           </div>
 
           {filteredKdsOrders.length === 0 ? (
@@ -1782,16 +1829,9 @@ export function AdminPanel({
               <div>
                 <label className="block text-xs font-semibold mb-1">Taxa de Entrega Delivery (R$)</label>
                 <input
-                  type="number"
-                  step="0.50"
-                  min="0"
-                  value={(draftSettings.deliveryFeeCents / 100).toFixed(2)}
-                  onChange={(e) =>
-                    setDraftSettings({
-                      ...draftSettings,
-                      deliveryFeeCents: Math.max(0, Math.round(Number(e.target.value || 0) * 100)),
-                    })
-                  }
+                  inputMode="decimal"
+                  value={fee ?? (draftSettings.deliveryFeeCents / 100).toFixed(2).replace('.', ',')}
+                  onChange={(e) => setFee(e.target.value)}
                   className="w-full px-3.5 py-2.5 text-sm font-mono-num border border-black/15 rounded-lg"
                 />
               </div>

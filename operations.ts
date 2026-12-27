@@ -104,6 +104,14 @@ export function operate(
           instagram: '',
           neighborhood: '',
           tagline: '',
+          showKidsSpace: false,
+          showLiveMusic: false,
+          showAmenities: false,
+          amenities: [],
+          hoursSummary: '',
+          hoursLunchNote: '',
+          enableDelivery: false,
+          deliveryFeeCents: 0,
           serviceMode: 'closed',
           setupDone: false,
         };
@@ -452,6 +460,13 @@ export function operate(
     } else if (a === 'service') {
       if (b.mode === 'open') ensure(!overdue && s.enabled, 'Confira sua assinatura e a situação da loja');
       ensure(['open', 'closed', 'auto', 'pause', 'resume'].includes(b.mode));
+      if (b.finishSetup === true) {
+        ensure(
+          b.mode === 'open' && s.items.some((i) => i.available),
+          'Cadastre um produto disponível antes de abrir',
+        );
+        s.settings.setupDone = true;
+      }
       if (b.mode === 'pause') s.settings.pauseUntil = Date.now() + 1800000;
       else {
         s.settings.pauseUntil = 0;
@@ -540,7 +555,15 @@ export function operate(
         ensure(!raw.trim() || validTag(tag), 'Confira a InfiniteTag do restaurante');
         b.value.infinitePayHandle = tag;
       }
-      for (const field of ['accepting', 'serviceMode', 'pauseUntil', 'prepMinutes', 'online', 'unavailable'])
+      for (const field of [
+        'accepting',
+        'setupDone',
+        'serviceMode',
+        'pauseUntil',
+        'prepMinutes',
+        'online',
+        'unavailable',
+      ])
         delete b.value[field];
       s.settings = { ...s.settings, ...b.value };
     } else if (a === 'items' || a === 'categories') {

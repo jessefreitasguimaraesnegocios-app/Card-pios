@@ -34,6 +34,7 @@ export function calculate(
       quantity: l.quantity,
       notes: clean(l.notes),
       cost: inventory?.cost || 0,
+      costKnown: !!inventory,
     };
   });
   const serviceType = b.serviceType;

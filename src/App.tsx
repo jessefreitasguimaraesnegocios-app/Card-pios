@@ -1,3 +1,4 @@
+import { CustomerProgress } from './components/CustomerProgress';
 import { shop, table, api } from './lib/store';
 import { GuestTools } from './components/GuestTools';
 import { useEffect, useMemo, useState, lazy, Suspense } from 'react';
@@ -26,7 +27,7 @@ import { HeroSection } from './components/HeroSection';
 import { MenuSection } from './components/MenuSection';
 import { ExperienceSection } from './components/ExperienceSection';
 import { CartCheckoutDrawer } from './components/CartCheckoutDrawer';
-import { LiveCustomerOrderBar, OrderBoardView } from './components/OrderBoardView';
+import { OrderBoardView } from './components/OrderBoardView';
 const AdminPanel = lazy(() => import('./components/AdminPanel').then((m) => ({ default: m.AdminPanel })));
 
 function AppContent() {
@@ -55,7 +56,8 @@ function AppContent() {
     localStorage.setItem(shop + '-cart-' + table, JSON.stringify(cart));
   }, [cart]);
   const [cartOpen, setCartOpen] = useState(false);
-  const [activeOrderNsu, setActiveOrderNsu] = useState<string | null>(localStorage.getItem(shop + '-last'));
+  const lastKey = shop + '-last' + (table ? '-' + table : '');
+  const [activeOrderNsu, setActiveOrderNsu] = useState<string | null>(localStorage.getItem(lastKey));
   const [checkoutBanner, setCheckoutBanner] = useState<string>('');
 
   // Startup connection check & subscriptions
@@ -89,9 +91,9 @@ function AppContent() {
   }, []);
 
   useEffect(() => {
-    if (activeView !== 'board' && !activeOrderNsu) return;
+    if (activeView !== 'board') return;
     return subscribeOrderBoard(setOrderBoardEntries);
-  }, [activeView, activeOrderNsu]);
+  }, [activeView]);
   // Admin-only orders subscription (gated on authReady + isAdmin)
   useEffect(() => {
     if (!authReady || !isAdmin || activeView !== 'admin') {
@@ -131,18 +133,18 @@ function AppContent() {
     if (params.get('checkout') === 'return') {
       const orderNsu = params.get('order_nsu') || params.get('order');
       const transactionNsu = params.get('transaction_nsu');
-      const slug = params.get('slug');
-      if (orderNsu) {
-        setActiveOrderNsu(orderNsu);
-      }
+      const slug = params.get('slug') || params.get('invoice_slug');
+      setCheckoutBanner('Conferindo pagamento. Se já pagou, não pague novamente.');
       if (orderNsu && transactionNsu && slug) {
         api('verify', { orderNsu, transactionNsu, slug })
           .then((res) => {
+            localStorage.setItem(lastKey, orderNsu);
+            setActiveOrderNsu(orderNsu);
             if (res.review || !res.paid) {
               setCheckoutBanner('Consulte a equipe para conferir o pagamento. Não pague novamente.');
             } else if (res.paid) {
               setCheckoutBanner('Pagamento confirmado na InfinitePay.');
-              history.replaceState(null, '', location.pathname);
+              history.replaceState(null, '', location.pathname + (table ? '?mesa=' + table : ''));
             }
           })
           .catch(() =>
@@ -196,11 +198,6 @@ function AppContent() {
     });
   };
 
-  const activeCustomerOrder = useMemo(
-    () => orderBoardEntries.find((e) => e.orderNsu === activeOrderNsu) || null,
-    [orderBoardEntries, activeOrderNsu],
-  );
-
   if (!settingsLoaded || !itemsLoaded) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F7F6F2] text-[#5C5E5A] text-sm">
@@ -238,25 +235,33 @@ function AppContent() {
         </div>
       )}
 
-      {activeCustomerOrder && activeView !== 'board' && (
-        <LiveCustomerOrderBar
-          order={activeCustomerOrder}
-          settings={settings}
-          onOpenBoard={() => setActiveView('board')}
+      {activeOrderNsu && activeView === 'menu' && (
+        <CustomerProgress
+          key={activeOrderNsu}
+          id={activeOrderNsu}
+          banner={checkoutBanner}
+          close={() => {
+            localStorage.removeItem(lastKey);
+            setActiveOrderNsu(null);
+            setCheckoutBanner('');
+          }}
         />
       )}
 
       <main className="flex-1">
         {activeView === 'menu' && (
           <>
-            <HeroSection
-              settings={settings}
-              onExploreMenu={() =>
-                document.getElementById('cardapio')?.scrollIntoView({ behavior: 'smooth' })
-              }
-              onOpenBoard={() => setActiveView('board')}
-            />
+            {!(table && settings.enableTableService) && (
+              <HeroSection
+                settings={settings}
+                onExploreMenu={() =>
+                  document.getElementById('cardapio')?.scrollIntoView({ behavior: 'smooth' })
+                }
+                onOpenBoard={() => setActiveView('board')}
+              />
+            )}
             <GuestTools
+              tracking={!!activeOrderNsu}
               settings={settings}
               count={settings.unavailable ? 0 : cartCount}
               total={cartSubtotalCents}
@@ -340,7 +345,8 @@ function AppContent() {
         onUpdateQuantity={handleUpdateCartQuantity}
         onClearCart={() => setCart([])}
         onOrderCreated={(orderNsu) => {
-          localStorage.setItem(shop + '-last', orderNsu);
+          setCheckoutBanner('');
+          localStorage.setItem(lastKey, orderNsu);
           setActiveOrderNsu(orderNsu);
         }}
       />

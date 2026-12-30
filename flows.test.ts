@@ -186,7 +186,7 @@ test('recebedor por loja, sem chave, com confirmação pela tag original', async
     if (String(url).endsWith('/links')) {
       assert.equal(body.options, undefined);
       assert.equal(body.webhook_url, 'https://test.example/api/store/bistro/webhook');
-      assert.equal(body.redirect_url, 'https://test.example/bistro?checkout=return');
+      assert.equal(body.redirect_url, 'https://test.example/bistro?checkout=return&mesa=3');
       return Response.json({ url: 'https://checkout.infinitepay.io/pay/mock' });
     }
     assert.equal(String(url), 'https://api.checkout.infinitepay.io/payment_check');

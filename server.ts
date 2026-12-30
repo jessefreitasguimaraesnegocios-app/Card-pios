@@ -44,19 +44,17 @@ async function startServer() {
           return;
         }
       }
-      const email = ['board', 'checkout', 'call', 'verify', 'webhook'].includes(action)
+      const email = ['track', 'board', 'checkout', 'call', 'verify', 'webhook'].includes(action)
         ? ''
         : await identity(req.headers.authorization);
       res.set('Cache-Control', 'no-store').json(await run(id, action, req.body, email));
     } catch (e) {
-      res
-        .status(400)
-        .json({
-          error:
-            e instanceof Error && !e.message.includes('SQLITE') && !e.message.includes('constraint')
-              ? e.message
-              : 'Operação recusada ou já registrada.',
-        });
+      res.status(400).json({
+        error:
+          e instanceof Error && !e.message.includes('SQLITE') && !e.message.includes('constraint')
+            ? e.message
+            : 'Operação recusada ou já registrada.',
+      });
     }
   });
   const isProd = process.env.NODE_ENV === 'production';

@@ -179,6 +179,21 @@ export function operate(
       repo.save(id, s);
       return { ok: true };
     };
+    if (a === 'track') {
+      const o = s.orders.find((x) => x.id === b.orderNsu && x.device === device);
+      ensure(o && clean(b.device, 100).length >= 32, 'Pedido indisponível neste aparelho');
+      return {
+        number: o.orderNumber,
+        table: o.tableNumber,
+        status: o.status,
+        paid: !!o.paidAt,
+        counter: !!o.counter,
+        review: !!o.review,
+        total: o.totalCents,
+        message: o.customerMessage,
+        url: o.status === 'pending' && !o.counter && !o.paidAt && !o.review ? o.checkoutUrl : undefined,
+      };
+    }
     if (a === 'access') return { role: r };
     if (a === 'verify' || a === 'webhook') {
       const oid = b.order_nsu || b.orderNsu;

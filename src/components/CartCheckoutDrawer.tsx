@@ -182,7 +182,11 @@ export function CartCheckoutDrawer({
           <div className="flex items-center gap-2.5">
             <ShoppingBag className="w-5 h-5" style={{ color: settings.primaryColor }} />
             <h2 className="font-display text-xl font-semibold text-[#161816]">
-              {checkoutResult ? `Pedido ${checkoutResult.orderNumber}` : 'Sua Sacola'}
+              {checkoutResult
+                ? `Pedido ${checkoutResult.orderNumber}`
+                : serviceType === 'table' && tableNumber
+                  ? 'Sacola · Mesa ' + tableNumber
+                  : 'Sua Sacola'}
             </h2>
           </div>
           <button
@@ -219,7 +223,7 @@ export function CartCheckoutDrawer({
                   {checkoutResult.mode === 'live'
                     ? 'O preparo começa após a confirmação do pagamento.'
                     : 'Pedido recebido pela equipe.'}{' '}
-                  Você pode acompanhar o status em tempo real no rodapé ou no <strong>Painel TV</strong>.
+                  Você pode acompanhar o status em tempo real em <strong>Meu pedido</strong>.
                 </p>
                 <div className="mt-4 pt-4 border-t border-black/10 flex items-center justify-between text-sm">
                   <span className="text-[#5C5E5A]">Total a pagar</span>
@@ -236,12 +240,12 @@ export function CartCheckoutDrawer({
                     <span>Checkout Oficial InfinitePay</span>
                   </div>
                   <p className="text-sm text-[#5C5E5A]">
-                    Pague uma única vez na InfinitePay. Se já pagou ou se passaram mais de 30 minutos,
-                    consulte o restaurante antes de usar o link.
+                    Após pagar, toque em “Continuar” para acompanhar o preparo. Se já pagou ou se passaram
+                    mais de 30 minutos, consulte o restaurante antes de usar o link.
                   </p>
                   <a
                     href={checkoutResult.checkoutUrl}
-                    target="_blank"
+
                     rel="noopener noreferrer"
                     className="btn-tactile w-full inline-flex items-center justify-center gap-2 py-3.5 px-5 rounded-lg text-sm font-semibold text-white"
                     style={{ backgroundColor: settings.primaryColor }}
@@ -389,6 +393,7 @@ export function CartCheckoutDrawer({
                     type="text"
                     required
                     maxLength={100}
+                    autoComplete="name"
                     value={customerName}
                     onChange={(e) => setCustomerName(e.target.value)}
                     placeholder="Ex.: Mariana Silva"
@@ -404,6 +409,7 @@ export function CartCheckoutDrawer({
                     type="tel"
                     required
                     maxLength={30}
+                    autoComplete="tel"
                     value={customerPhone}
                     onChange={(e) => setCustomerPhone(e.target.value)}
                     placeholder="(31) 99999-9999"

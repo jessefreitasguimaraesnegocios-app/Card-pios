@@ -3,18 +3,23 @@ import { api, table, benefits, watch } from '../lib/store';
 import { formatBRL } from '../utils/format';
 import type { RestaurantSettings } from '../types/restaurant';
 export function GuestTools({
+  tracking,
   settings,
   count,
   total,
   open,
 }: {
+  tracking: boolean;
   settings: RestaurantSettings;
   count: number;
   total: number;
   open: () => void;
 }) {
   const [pending, resume] = useState<any>(null);
-  useEffect(() => (settings.online ? watch('pending', resume) : undefined), [settings.online]);
+  useEffect(
+    () => (!table && !tracking && settings.online ? watch('pending', resume) : undefined),
+    [settings.online, tracking],
+  );
   const [msg, set] = useState('');
   const [dark, toggle] = useState(document.documentElement.classList.contains('night'));
   const { offers: o, visits } = benefits;
@@ -29,7 +34,13 @@ export function GuestTools({
   return (
     <aside className="guest">
       <div className="quick">
-        {pending?.url && <a href={pending.url}>Retomar pagamento {pending.number}</a>}
+        {tracking ? (
+          <button onClick={() => document.getElementById('meu-pedido')?.scrollIntoView({ block: 'center' })}>
+            Meu pedido
+          </button>
+        ) : (
+          pending?.url && <a href={pending.url}>Retomar pagamento {pending.number}</a>
+        )}
         <button
           aria-label="Alternar tema"
           onClick={() => {

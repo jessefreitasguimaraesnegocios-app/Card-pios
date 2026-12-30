@@ -108,7 +108,12 @@ export async function link(order: any, shop: string, base: string, send = fetch)
       order_nsu: order.id,
       items: [{ description: 'Pedido ' + order.orderNumber, quantity: 1, price: order.totalCents }],
       customer: { name: order.customerName, phone_number: '+' + (phone.length > 11 ? '' : '55') + phone },
-      redirect_url: base + '/' + shop + '?checkout=return',
+      redirect_url:
+        base +
+        '/' +
+        shop +
+        '?checkout=return' +
+        (order.tableNumber ? '&mesa=' + encodeURIComponent(order.tableNumber) : ''),
       webhook_url: base + '/api/store/' + shop + '/webhook',
     },
     send,

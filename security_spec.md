@@ -38,3 +38,5 @@ Os casos abaixo descrevem o acesso direto pelo SDK cliente às coleções origin
 O servidor valida a loja e a função antes de aceitar alterações de estoque, receitas, importação, categorias, abertura e pausa. A cozinha recebe somente os controles de pedidos e ajuda. O gerente não muda a InfiniteTag nem a equipe. Apenas o Super Admin altera planos e registra ciclos. Não use o retorno da assinatura para comprovar pagamento.
 
 O bloqueio de pedidos vale no servidor, mesmo com uma sacola aberta. Pagamentos já iniciados continuam sendo conciliados. Fechar o restaurante não cancela comandas. Reservas expiradas e cancelamentos liberam os insumos da receita que valia na compra. O navegador mantém o rascunho do guia no aparelho. Use perfis de navegador separados em aparelhos compartilhados.
+
+O acompanhamento individual (track) exige o identificador do pedido e o mesmo dispositivo da compra. O número da mesa não autentica o cliente. O retorno do checkout preserva a mesa e depende da confirmação no servidor.

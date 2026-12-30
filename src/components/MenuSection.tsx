@@ -1,3 +1,4 @@
+import { table } from '../lib/store';
 import { useMemo, useState } from 'react';
 import { Minus, Plus, Search, Utensils, Wine, X } from 'lucide-react';
 import { Category, ItemKind, MenuItem, RestaurantSettings } from '../types/restaurant';
@@ -89,7 +90,9 @@ export function MenuSection({
         <div>
           <p className="text-xs font-medium text-[#5C5E5A] mb-2">Cardápio Digital · Cozinha & Bar</p>
           <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#161816] tracking-tight">
-            Para compartilhar, almoçar e brindar
+            {table && settings.enableTableService
+              ? 'Cardápio · Mesa ' + table
+              : 'Para compartilhar, almoçar e brindar'}
           </h2>
         </div>
 

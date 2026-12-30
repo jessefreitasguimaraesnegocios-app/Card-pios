@@ -63,3 +63,7 @@ Execute npm test, npm run lint e npm run build. Teste em tela pequena o guia, o 
 ## Teste de ponta a ponta no celular
 
 Execute `npm run test:mobile` com Node 24 e Chrome instalado. O teste abre sessões de navegador isoladas, simula as identidades, cria um restaurante em memória e exercita o cadastro, pedido presencial, preparo, caixa, entrega e confirmação online simulada com recusa e repetição do aviso. As requisições de negócio usam a lógica do servidor em memória. Não usa as contas reais, o Firestore publicado nem a InfinitePay. Para acompanhar pedidos em operação, mantenha a tela Pedidos visível. Ela consulta o servidor a cada seis segundos após cada resposta bem-sucedida. Outras telas usam os intervalos normais.
+
+## Teste do cliente no celular
+
+Com Chrome instalado, execute `npm run test:customer`. O teste lê o PNG do painel, abre a mesa em outro navegador simulado e verifica pagamento, preparo, recarga e entrega. Usa banco em memória e InfinitePay simulada. Não valida câmera física nem liquidação real.

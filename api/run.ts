@@ -116,7 +116,9 @@ export default async function handler(req: Request, res: Response) {
     if (n > 60) return res.status(429).json({ error: 'Aguarde um minuto.' });
   }
   try {
-    const email = ['board', 'pending', 'call', 'checkout', 'verify', 'webhook', 'coupon'].includes(action)
+    const email = ['track', 'board', 'pending', 'call', 'checkout', 'verify', 'webhook', 'coupon'].includes(
+      action,
+    )
       ? ''
       : await identity(req.headers.authorization);
     const result = await execute(shop, action, req.body, email);

@@ -36,3 +36,7 @@ Torta;Doces;12,00;comida;Fatia de torta
 ```
 
 Um nome repetido na mesma categoria impede a importação inteira. Ajuste a planilha e tente novamente. Para alterar preços existentes, use **Editar**. As categorias aceitam arrastar com o mouse ou usar as setas no celular.
+
+## Pedidos por QR da mesa
+
+Confira o número da mesa no topo do cardápio e na sacola. Depois do pagamento na InfinitePay, toque em **Continuar**. Abra **Meu pedido** no mesmo navegador para ver o preparo e a entrega. Se a confirmação demorar, consulte a equipe antes de tentar pagar outra vez.

@@ -373,14 +373,25 @@ export function operate(
       return result(order);
     }
     ensure(r, 'Acesso restrito');
+    const stationRole = r === 'cook' || r === 'bar';
+    const stationField = r === 'cook' ? 'kitchenStatus' : 'barStatus';
     if (a === 'orders')
       return s.orders
         .filter((o) => manage || o.paidAt || o.counter)
+        .filter(
+          (o) =>
+            !(stationRole || r === 'waiter') ||
+            (!['completed', 'cancelled'].includes(o.status) &&
+              (!stationRole || o[stationField] !== 'not_applicable')),
+        )
         .map((o) =>
           manage
             ? o
             : {
                 ...o,
+                items: stationRole
+                  ? o.items.filter((i: any) => i.kind === (r === 'cook' ? 'food' : 'drink'))
+                  : o.items,
                 customerPhone: '',
                 deliveryAddress: '',
                 checkoutUrl: '',
@@ -396,7 +407,7 @@ export function operate(
       } catch {}
       return {
         role: r,
-        calls: s.calls,
+        calls: stationRole ? [] : s.calls,
         ...(manage
           ? {
               stock: s.stock,
@@ -417,6 +428,7 @@ export function operate(
       };
     }
     if (a === 'resolve') {
+      ensure(!stationRole, 'Somente atendimento');
       s.calls = s.calls.filter((c) => c.id !== b.id);
       return save();
     }
@@ -427,6 +439,14 @@ export function operate(
         o && o.status !== 'cancelled' && o.status !== 'completed' && (o.counter || o.paidAt),
         'Pedido indisponível',
       );
+      if (stationRole)
+        ensure(
+          Object.keys(u).length === 1 &&
+            ['ready', 'preparing'].includes(u[stationField]) &&
+            o[stationField] !== 'not_applicable',
+          'Use apenas sua estação',
+        );
+      if (r === 'waiter') ensure(Object.keys(u).length === 1 && u.status === 'completed', 'Somente entrega');
       if (u.status === 'paid') {
         ensure(manage && o.counter && !o.paidAt, 'Pagamento online exige confirmação da InfinitePay');
         o.paidAt = Date.now();
@@ -436,15 +456,28 @@ export function operate(
         release(s, o);
       } else if (u.status === 'completed') {
         ensure(o.paidAt, 'Registre o pagamento antes de concluir');
+        ensure(
+          [o.kitchenStatus, o.barStatus].every((v) => v === 'ready' || v === 'not_applicable'),
+          'Aguarde o preparo de todos os itens',
+        );
         o.status = 'completed';
-      } else if (u.status === 'ready' || u.status === 'preparing') o.status = u.status;
+        o.customerMessage = 'Entrega concluída';
+      } else ensure(!u.status, 'Atualize cada estação separadamente');
       for (const field of ['barStatus', 'kitchenStatus'])
         if (['ready', 'preparing'].includes(u[field]) && o[field] !== 'not_applicable') {
+          ensure(o[field] !== 'ready' || u[field] === 'ready', 'Esta estação já finalizou');
           o[field] = u[field];
           o.status = [o.kitchenStatus, o.barStatus].every((x) => x === 'ready' || x === 'not_applicable')
             ? 'ready'
             : 'preparing';
         }
+      if (stationRole)
+        o.customerMessage =
+          o.status === 'ready'
+            ? 'Tudo pronto para a entrega.'
+            : o[stationField] === 'ready'
+              ? 'Parte do pedido está pronta. A equipe está finalizando o restante.'
+              : 'Seu pedido está em preparo.';
       if (typeof u.customerMessage === 'string') o.customerMessage = clean(u.customerMessage);
       return save();
     }
@@ -559,7 +592,8 @@ export function operate(
       const email = clean(b.email).toLowerCase();
       ensure(emailOk(email));
       s.staff = s.staff.filter((x) => x.email !== email);
-      if (['manager', 'kitchen'].includes(b.role)) s.staff.push({ email, role: b.role });
+      if (['manager', 'kitchen', 'cook', 'bar', 'waiter'].includes(b.role))
+        s.staff.push({ email, role: b.role });
     } else if (a === 'settings') {
       ensure(clean(b.value.name) && integer(b.value.deliveryFeeCents));
       if (r === 'manager') b.value.infinitePayHandle = s.settings.infinitePayHandle;

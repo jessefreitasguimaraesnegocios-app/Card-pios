@@ -40,3 +40,11 @@ Um nome repetido na mesma categoria impede a importação inteira. Ajuste a plan
 ## Pedidos por QR da mesa
 
 Confira o número da mesa no topo do cardápio e na sacola. Depois do pagamento na InfinitePay, toque em **Continuar**. Abra **Meu pedido** no mesmo navegador para ver o preparo e a entrega. Se a confirmação demorar, consulte a equipe antes de tentar pagar outra vez.
+
+## Da cozinha até a mesa
+
+Em **Mais → Equipe**, cadastre o e-mail Google de cada pessoa e escolha a função. Cada pessoa entra em **Gerenciar** pelo celular no cardápio do restaurante.
+
+- **Cozinha** e **Bar** recebem os respectivos itens e observações. Toque em **Iniciar preparo** e depois **Marcar como pronto**.
+- **Garçom** atende chamados e confere a mesa e todos os itens. Quando aparecer **Pode entregar**, leve o pedido e toque em **Confirmar entrega**. Confira o nome e a mesa antes de confirmar.
+- **Aguardando caixa** indica que a gestão ainda precisa registrar o recebimento presencial. O perfil antigo **Atendimento e cozinha** continua compartilhado.

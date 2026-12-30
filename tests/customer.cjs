@@ -1,3 +1,5 @@
+const team = process.argv.includes('--team');
+const total = team ? 4050 : 3250;
 const fs = require('fs');
 const { chromium } = require('playwright-core'),
   { createRequire } = require('node:module'),
@@ -23,7 +25,7 @@ const req = createRequire(process.cwd() + '/package.json');
     assert.ok(url.endsWith('/payment_check'));
     assert.equal(data.order_nsu, checkout.order_nsu);
     checks++;
-    return Response.json({ success: true, paid: data.slug === 'confirmed', amount: 3250 });
+    return Response.json({ success: true, paid: data.slug === 'confirmed', amount: total });
   });
   const server = await vite.createServer({
     server: { host: '127.0.0.1', port: 5198, open: false, hmr: false },
@@ -120,7 +122,12 @@ const req = createRequire(process.cwd() + '/package.json');
     await run(
       slug,
       'import',
-      { rows: [{ name: 'Risoto de abóbora', group: 'Pratos', price: 3250, kind: 'food' }] },
+      {
+        rows: [
+          { name: 'Risoto de abóbora', group: 'Pratos', price: 3250, kind: 'food' },
+          ...(team ? [{ name: 'Suco de manga', group: 'Bebidas', price: 800, kind: 'drink' }] : []),
+        ],
+      },
       email,
     );
     await run(slug, 'service', { mode: 'open', finishSetup: true }, email);
@@ -137,6 +144,22 @@ const req = createRequire(process.cwd() + '/package.json');
     assert.equal(url, base + slug + '?mesa=12');
     console.log('QR OK', url);
     await tap(/Pedidos/, '.odock');
+    const staff = {};
+    if (team)
+      for (const [role, width] of [
+        ['cook', 320],
+        ['bar', 360],
+        ['waiter', 390],
+      ]) {
+        const actor = role + '@example.org';
+        await run(slug, 'staff', { email: actor, role }, email);
+        staff[role] = p = await mobile(actor, width);
+        await p.goto(base + slug + '#admin');
+        await p
+          .getByText(/Fila livre/)
+          .first()
+          .waitFor({ timeout: 10000 });
+      }
     const customer = (p = await mobile('', Number(process.env.WIDTH || 360)));
     await p.goto(url);
     await p.getByText('Mesa 12', { exact: true }).first().waitFor();
@@ -146,6 +169,12 @@ const req = createRequire(process.cwd() + '/package.json');
     await p.getByText('Risoto de abóbora', { exact: true }).first().tap();
     await p.locator('[role=dialog] input[list]').first().fill('Sem cebola');
     await tap(/Adicionar ·/);
+    if (team) {
+      await fill('input[placeholder*="Buscar prato"]', 'Suco');
+      await p.getByText('Suco de manga', { exact: true }).first().tap();
+      await p.locator('[role=dialog] input[list]').first().fill('Sem gelo');
+      await tap(/Adicionar ·/);
+    }
     await shot('added');
     await tap('Abrir sacola de pedidos');
     await fill('[placeholder*="Mariana"]', 'Carla');
@@ -158,7 +187,7 @@ const req = createRequire(process.cwd() + '/package.json');
     const order = () => db.read(slug).orders[0];
     assert.equal(order().tableNumber, '12');
     assert.equal(order().items[0].notes, 'Sem cebola');
-    assert.equal(order().totalCents, 3250);
+    assert.equal(order().totalCents, total);
     assert.equal((await run(slug, 'board', {}, '')).length, 0);
     assert.equal(checkout.handle, 'bistroteste');
     console.log('redirect', checkout.redirect_url);
@@ -185,19 +214,70 @@ const req = createRequire(process.cwd() + '/package.json');
       console.log(text);
     };
     await status('Pedido recebido');
-    p = admin;
-    await p.getByText('Carla', { exact: true }).first().waitFor({ timeout: 20000 });
-    await tap('Preparar');
-    await status('Em preparo');
-    p = admin;
-    await tap('Pronto Cozinha');
-    await status('Pedido pronto');
-    await p.reload();
-    await status('Pedido pronto');
-    await shot('ready');
-    p = admin;
-    await tap('Concluir entrega');
-    await status('Entregue');
+    if (team) {
+      const { cook, bar, waiter } = staff;
+      const check = async (page, t) => {
+        p = page;
+        step = t;
+        await page.locator('article').getByText(t, { exact: true }).first().waitFor({ timeout: 15000 });
+        assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        console.log(t);
+      };
+      await check(cook, 'Sem cebola');
+      assert.equal(await cook.getByText('Sem gelo').count(), 0);
+      await shot('cozinha');
+      await check(bar, 'Sem gelo');
+      assert.equal(await bar.getByText('Sem cebola').count(), 0);
+      await shot('bar');
+      await check(waiter, 'Aguardando preparo');
+      const denied = (role, updates) =>
+        assert.rejects(run(slug, 'workflow', { id: order().id, updates }, role + '@example.org'));
+      await denied('cook', { barStatus: 'ready' });
+      await denied('waiter', { kitchenStatus: 'ready' });
+      p = cook;
+      await tap('Iniciar preparo');
+      await check(cook, 'Cozinha · Em preparo');
+      p = bar;
+      await tap('Iniciar preparo');
+      await check(bar, 'Bar · Em preparo');
+      await tap('Marcar como pronto');
+      await check(waiter, 'Bar · Pronto');
+      await denied('waiter', { status: 'completed' });
+      assert.equal(await waiter.getByText('Confirmar entrega').count(), 0);
+      await status('Em preparo');
+      await customer.getByText('Chamar garçom', { exact: true }).tap();
+      p = waiter;
+      await p.getByText(/Garçom · Atender/).waitFor({ timeout: 12000 });
+      await tap(/Garçom · Atender/);
+      await p.getByText(/Chamado atendido/).waitFor();
+      p = cook;
+      await tap('Marcar como pronto');
+      await check(waiter, 'Pode entregar');
+      await shot('garcom');
+      await denied('bar', { status: 'completed' });
+      await status('Pedido pronto');
+      await waiter.reload();
+      await check(waiter, 'Pode entregar');
+      await tap('Confirmar entrega');
+      await status('Entregue');
+      for (const page of [cook, bar, waiter]) await page.getByText(/Fila livre/).waitFor({ timeout: 13000 });
+      assert.equal(db.read(slug).calls.length, 0);
+      await denied('waiter', { status: 'completed' });
+    } else {
+      p = admin;
+      await p.getByText('Carla', { exact: true }).first().waitFor({ timeout: 20000 });
+      await tap('Preparar');
+      await status('Em preparo');
+      p = admin;
+      await tap('Pronto Cozinha');
+      await status('Pedido pronto');
+      await p.reload();
+      await status('Pedido pronto');
+      await shot('ready');
+      p = admin;
+      await tap('Concluir entrega');
+      await status('Entregue');
+    }
     await tap('Fechar acompanhamento');
     assert.equal(db.read(slug).orders.length, 1);
     assert.deepEqual(errors, []);

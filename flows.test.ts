@@ -90,6 +90,16 @@ test('isolamento, QR, equipe, caixa e ciclos', async () => {
   const data = { id: o.orderNsu, updates: { status: 'paid' } };
   await assert.rejects(run('principal', 'workflow', data, email));
   await run('principal', 'workflow', data, owner);
+  await assert.rejects(
+    run('principal', 'workflow', { ...data, updates: { status: 'completed' } }, email),
+    /preparo/,
+  );
+  await run(
+    'principal',
+    'workflow',
+    { ...data, updates: { kitchenStatus: 'ready', barStatus: 'ready' } },
+    email,
+  );
   await run('principal', 'workflow', { ...data, updates: { status: 'completed' } }, email);
   assert.equal(get().orders[0].status, 'completed');
   const cycle = { slug: 'beta', ref: '1', until: '2027-01-01', amount: 10000 };

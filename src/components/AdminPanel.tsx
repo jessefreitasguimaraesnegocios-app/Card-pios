@@ -1,3 +1,4 @@
+import { TeamQueue } from './TeamQueue';
 import { OwnerNav, Timer, Service } from './Owner';
 import { Wizard } from './Wizard';
 import { Share, PayGuide } from './Share';
@@ -94,7 +95,8 @@ export function AdminPanel({
       live = false;
     };
   }, [user, isAdmin]);
-  const restricted = !role || role === 'kitchen';
+  const team = ['cook', 'bar', 'waiter'].includes(role);
+  const restricted = team || !role || role === 'kitchen';
   const [tab, setTab] = useState('home');
   const [phase, setPhase] = useState(0);
   const activeTab = restricted && tab !== 'help' ? 'kds' : tab;
@@ -117,7 +119,7 @@ export function AdminPanel({
   useEffect(() => {
     if (
       role &&
-      role !== 'kitchen' &&
+      !restricted &&
       settings.setupDone === false &&
       (!localStorage.getItem('welcome-' + user?.uid + location.pathname) ||
         !!localStorage.getItem('setup-v1-' + shop + user?.uid))
@@ -446,6 +448,7 @@ export function AdminPanel({
       o.status !== 'cancelled',
   );
 
+  if (team) return <TeamQueue role={role} orders={activeKdsOrders} sync={sync} />;
   const filteredKdsOrders = activeKdsOrders.filter((order) => {
     if (phase && stage(order) !== phase) return false;
     if (kdsStation === 'kitchen') return order.kitchenStatus !== 'not_applicable';
@@ -671,6 +674,7 @@ export function AdminPanel({
                               <div className="flex items-center gap-1.5">
                                 <button
                                   type="button"
+                                  disabled={order.kitchenStatus === 'ready'}
                                   onClick={() => handleStationUpdate(order, 'kitchen', 'preparing')}
                                   className={`px-2.5 py-1 rounded text-xs font-semibold border ${
                                     order.kitchenStatus === 'preparing'
@@ -682,6 +686,7 @@ export function AdminPanel({
                                 </button>
                                 <button
                                   type="button"
+                                  disabled={order.kitchenStatus === 'ready'}
                                   onClick={() => handleStationUpdate(order, 'kitchen', 'ready')}
                                   className={`px-2.5 py-1 rounded text-xs font-semibold border ${
                                     order.kitchenStatus === 'ready'
@@ -733,6 +738,7 @@ export function AdminPanel({
                               <div className="flex items-center gap-1.5">
                                 <button
                                   type="button"
+                                  disabled={order.barStatus === 'ready'}
                                   onClick={() => handleStationUpdate(order, 'bar', 'preparing')}
                                   className={`px-2.5 py-1 rounded text-xs font-semibold border ${
                                     order.barStatus === 'preparing'
@@ -744,6 +750,7 @@ export function AdminPanel({
                                 </button>
                                 <button
                                   type="button"
+                                  disabled={order.barStatus === 'ready'}
                                   onClick={() => handleStationUpdate(order, 'bar', 'ready')}
                                   className={`px-2.5 py-1 rounded text-xs font-semibold border ${
                                     order.barStatus === 'ready'
@@ -844,7 +851,7 @@ export function AdminPanel({
 
                         <button
                           type="button"
-                          disabled={!order.paidAt && restricted}
+                          disabled={order.paidAt ? order.status !== 'ready' : restricted}
                           onClick={() =>
                             order.paidAt
                               ? handleOrderStatus(order, 'completed')
@@ -855,7 +862,9 @@ export function AdminPanel({
                           className="px-3.5 py-2 rounded-lg border border-black/15 text-xs font-semibold text-[#161816] hover:bg-black/5"
                         >
                           {order.paidAt
-                            ? 'Concluir entrega'
+                            ? order.status === 'ready'
+                              ? 'Concluir entrega'
+                              : 'Aguardando preparo'
                             : restricted
                               ? 'Aguardando caixa'
                               : 'Registrar recebimento'}

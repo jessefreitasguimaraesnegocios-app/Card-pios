@@ -67,3 +67,5 @@ Execute `npm run test:mobile` com Node 24 e Chrome instalado. O teste abre sess�
 ## Teste do cliente no celular
 
 Com Chrome instalado, execute `npm run test:customer`. O teste lê o PNG do painel, abre a mesa em outro navegador simulado e verifica pagamento, preparo, recarga e entrega. Usa banco em memória e InfinitePay simulada. Não valida câmera física nem liquidação real.
+
+Execute `npm run test:team` para validar um pedido misto com sessões móveis independentes, chamado, entrega e bloqueios por função. Mantenha o painel aberto em primeiro plano para receber atualizações automáticas.

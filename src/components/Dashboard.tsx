@@ -371,12 +371,22 @@ export function Dashboard({
               <summary>Equipe e permissões</summary>
               {p.staff.map((x: any) => (
                 <button key={x.email} onClick={() => run('staff', { email: x.email, role: 'remove' })}>
-                  {x.email} · {x.role === 'manager' ? 'Gerente' : 'Atendimento'} · Revogar
+                  {x.email} ·{' '}
+                  {(
+                    { manager: 'Gerente', cook: 'Cozinha', bar: 'Bar', waiter: 'Garçom' } as Record<
+                      string,
+                      string
+                    >
+                  )[x.role] || 'Atendimento e cozinha'}{' '}
+                  · Revogar
                 </button>
               ))}
               <form onSubmit={submit('staff')}>
                 <input name="email" type="email" required placeholder="E-mail Google" />
                 <select name="role">
+                  <option value="cook">Cozinha</option>
+                  <option value="bar">Bar</option>
+                  <option value="waiter">Garçom</option>
                   <option value="kitchen">Atendimento e cozinha</option>
                   <option value="manager">Gerente</option>
                 </select>

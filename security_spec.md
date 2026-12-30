@@ -40,3 +40,5 @@ O servidor valida a loja e a função antes de aceitar alterações de estoque, 
 O bloqueio de pedidos vale no servidor, mesmo com uma sacola aberta. Pagamentos já iniciados continuam sendo conciliados. Fechar o restaurante não cancela comandas. Reservas expiradas e cancelamentos liberam os insumos da receita que valia na compra. O navegador mantém o rascunho do guia no aparelho. Use perfis de navegador separados em aparelhos compartilhados.
 
 O acompanhamento individual (track) exige o identificador do pedido e o mesmo dispositivo da compra. O número da mesa não autentica o cliente. O retorno do checkout preserva a mesa e depende da confirmação no servidor.
+
+Cozinha (cook) e bar (bar) só atualizam sua estação. Garçom (waiter) atende chamados e conclui entregas. O servidor exige pagamento registrado e todas as estações aplicáveis prontas para concluir, inclusive no perfil compartilhado (kitchen).

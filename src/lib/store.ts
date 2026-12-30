@@ -43,7 +43,8 @@ export function watch(action: string, cb: (data: any) => void) {
       if (action === 'orders') window.dispatchEvent(new CustomEvent('order-sync', { detail: Date.now() }));
       const key = JSON.stringify(result);
       if (active && last === key) delay = action === 'catalog' ? 180000 : 20000;
-      if (action === 'orders' && kitchenOpen) delay = 6000;
+      if (kitchenOpen && (action === 'orders' || (action === 'panel' && result.role === 'waiter')))
+        delay = 6000;
       if (active && current === serial && last !== key) {
         cb(result);
         last = key;

@@ -4,9 +4,9 @@
 
 ## Site publicado
 
-O [Cardápios](https://card-pios.vercel.app/) roda na Vercel. A API em `api/run.ts` usa o Firestore na área de construção. A carga inicial tinha 14 produtos, 5 categorias e nenhum pedido. Consulte [a migração](FIRESTORE.md) antes de trocar o banco.
+O [Cardápios](https://card-pios.vercel.app/) roda na Vercel. A API em `api/run.ts` usa PostgreSQL no Supabase (Clube Reserve, esquema privado `cardapios`). A conexão fica no segredo de produção `CARDAPIOS_DATABASE_URL` da Vercel, pelo pooler transacional com TLS. A autenticação continua no Firebase. A consulta ao histórico anterior, as prévias e a carga inicial local continuam usando Firestore.
 
-Consulte [a saúde da API](https://card-pios.vercel.app/api/health). A versão funcional retorna `ok: true`, `storage: "firestore"` e `mode: "construction"`. Confira também o catálogo da loja principal. Se `settings.unavailable` for verdadeiro, o site está exibindo uma cópia para consulta. Em previews ou com `CARDAPIOS_MODE=catalog`, a API bloqueia pedidos.
+Consulte [a saúde da API](https://card-pios.vercel.app/api/health). A versão funcional retorna `ok: true`, `storage: "supabase"` e `mode: "construction"`. Confira também o catálogo da loja principal. Se `settings.unavailable` for verdadeiro, o site está exibindo uma cópia para consulta. Em previews ou com `CARDAPIOS_MODE=catalog`, a API bloqueia pedidos.
 
 ## Desenvolvimento local
 

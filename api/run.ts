@@ -1,7 +1,7 @@
 import { publicCatalog } from '../construction.ts';
 import { ready as pgReady, session as pgSession } from '../supabase-store.ts';
-import { transfer } from '../supabase-import.ts';
-import { session, target, PersistenceError } from '../firestore-store.ts';
+
+import { PersistenceError } from '../firestore-store.ts';
 import type { Request, Response } from 'express';
 import { identity } from '../storage.ts';
 import { initial } from '../src/pricing.ts';
@@ -44,9 +44,7 @@ async function execute(shop: string, action: string, body: any, email: string) {
   if (shop === 'super-admin' && !isPlatformAdmin(email))
     return { status: 403, data: { error: 'Somente Super Admin' } };
 
-  const state = await (
-    process.env.CARDAPIOS_DATABASE_URL ? pgSession(shop) : session(target('construction'), shop)
-  ).catch((err) => {
+  const state = await pgSession(shop).catch((err) => {
     console.error('Database read', err.code, err.name);
     return null;
   });
@@ -105,14 +103,8 @@ export default async function handler(req: Request, res: Response) {
   }
   if (action === 'health') {
     try {
-      if (process.env.CARDAPIOS_DATABASE_URL) {
-        if (!(await pgReady())) await transfer();
-        const ok = await pgReady();
-        return res.status(ok ? 200 : 503).json({ ok, storage: 'supabase', mode: 'construction' });
-      }
-      const root = target('construction');
-      const ready = (await root.get()).exists;
-      return res.status(ready ? 200 : 503).json({ ok: ready, storage: 'firestore', mode: 'construction' });
+      const ok = await pgReady();
+      return res.status(ok ? 200 : 503).json({ ok, storage: 'supabase', mode: 'construction' });
     } catch {
       return res.status(503).json({ ok: false, storage: false });
     }

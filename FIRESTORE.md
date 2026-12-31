@@ -1,3 +1,10 @@
+# Banco ativo no Supabase
+
+A versão 85ddaee copiou a área construction do Firestore para o esquema cardapios do Clube Reserve. Foram conferidos 1 restaurante, 14 itens e 2 pedidos, sem registros nos índices de pagamento e ciclos. A tabela imports registra a transferência. O arquivo cardapios.sql é para provisionamento inicial e não deve ser executado novamente. O importador não faz sincronização.
+
+A permissão de inserir em cardapios.imports foi retirada de cardapios_api. Preserve o Firestore para conferência. Não volte a implantar versões antigas nem restaure o Blob sobre o banco atual. Reconcilie alterações posteriores por identificador antes de qualquer recuperação. Consulte OPERACAO.md.
+
+## Registro histórico do Firestore (procedimentos desativados)
 # Migração do Cardápios
 
 ## Estado em 24/12/2026

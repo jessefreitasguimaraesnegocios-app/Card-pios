@@ -1,4 +1,6 @@
 import { publicCatalog } from '../construction.ts';
+import { ready as pgReady, session as pgSession } from '../supabase-store.ts';
+import { transfer } from '../supabase-import.ts';
 import { session, target, PersistenceError } from '../firestore-store.ts';
 import type { Request, Response } from 'express';
 import { identity } from '../storage.ts';
@@ -11,7 +13,10 @@ let windowEnd = 0;
 
 function unavailable(shop: string, action: string, source = catalog) {
   if (shop === 'super-admin' && action === 'stores')
-    return { status: 200, data: { unavailable: true, principal: catalog.settings.name } };
+    return {
+      status: 200,
+      data: { unavailable: true, principal: catalog.settings.name },
+    };
   if (shop === 'principal' && action === 'catalog')
     return {
       status: 200,
@@ -29,16 +34,20 @@ function unavailable(shop: string, action: string, source = catalog) {
         visits: 0,
       },
     };
-  return { status: 503, data: { error: 'Armazenamento indisponível. Tente novamente mais tarde.' } };
+  return {
+    status: 503,
+    data: { error: 'Armazenamento indisponível. Tente novamente mais tarde.' },
+  };
 }
 
 async function execute(shop: string, action: string, body: any, email: string) {
   if (shop === 'super-admin' && !isPlatformAdmin(email))
     return { status: 403, data: { error: 'Somente Super Admin' } };
 
-  const root = target('construction');
-  const state = await session(root, shop).catch((err) => {
-    console.error('Firestore read', err.code, err.name);
+  const state = await (
+    process.env.CARDAPIOS_DATABASE_URL ? pgSession(shop) : session(target('construction'), shop)
+  ).catch((err) => {
+    console.error('Database read', err.code, err.name);
     return null;
   });
   if (!state) {
@@ -79,17 +88,28 @@ export default async function handler(req: Request, res: Response) {
         () => true,
         () => false,
       );
-      return res.status(200).json({ ok: true, mode: 'construction', storage: live ? 'firestore' : 'static' });
+      return res.status(200).json({
+        ok: true,
+        mode: 'construction',
+        storage: live ? 'firestore' : 'static',
+      });
     }
     if (req.method === 'POST' && shop === 'principal' && action === 'catalog') {
       const source = await publicCatalog().catch(() => catalog);
       const result = unavailable(shop, action, source);
       return res.status(result.status).json(result.data);
     }
-    return res.status(503).json({ error: 'Site em construção. Pedidos e atendimento estão desativados.' });
+    return res.status(503).json({
+      error: 'Site em construção. Pedidos e atendimento estão desativados.',
+    });
   }
   if (action === 'health') {
     try {
+      if (process.env.CARDAPIOS_DATABASE_URL) {
+        if (!(await pgReady())) await transfer();
+        const ok = await pgReady();
+        return res.status(ok ? 200 : 503).json({ ok, storage: 'supabase', mode: 'construction' });
+      }
       const root = target('construction');
       const ready = (await root.get()).exists;
       return res.status(ready ? 200 : 503).json({ ok: ready, storage: 'firestore', mode: 'construction' });
@@ -125,8 +145,8 @@ export default async function handler(req: Request, res: Response) {
     return res.status(result.status).json(result.data);
   } catch (err) {
     console.error('Storage or authentication failure', err instanceof Error ? err.name : 'unknown');
-    return res
-      .status(503)
-      .json({ error: 'Serviço temporariamente indisponível. Confira o pedido antes de tentar novamente.' });
+    return res.status(503).json({
+      error: 'Serviço temporariamente indisponível. Confira o pedido antes de tentar novamente.',
+    });
   }
 }
